@@ -14,7 +14,7 @@ export default function DiffViewer({
   newTitle = 'Proposed fix',
 }: DiffViewerProps) {
   return (
-    <div className="rounded-lg overflow-hidden border border-gray-700 text-xs font-mono">
+    <div className="rounded-lg overflow-hidden border border-slate-200 text-xs font-mono">
       <ReactDiffViewer
         oldValue={oldCode}
         newValue={newCode}
@@ -22,22 +22,22 @@ export default function DiffViewer({
         compareMethod={DiffMethod.LINES}
         leftTitle={oldTitle}
         rightTitle={newTitle}
-        useDarkTheme
+        useDarkTheme={false}
         styles={{
           variables: {
-            dark: {
-              diffViewerBackground: '#0f0f0f',
-              diffViewerColor: '#e5e7eb',
-              addedBackground: '#14532d40',
-              addedColor: '#86efac',
-              removedBackground: '#7f1d1d40',
-              removedColor: '#fca5a5',
-              wordAddedBackground: '#14532d80',
-              wordRemovedBackground: '#7f1d1d80',
-              addedGutterBackground: '#14532d60',
-              removedGutterBackground: '#7f1d1d60',
-              gutterBackground: '#1a1a1a',
-              gutterColor: '#4b5563',
+            light: {
+              diffViewerBackground: '#ffffff',
+              diffViewerColor: '#283f49',
+              addedBackground: '#e8f7ee',
+              addedColor: '#16724e',
+              removedBackground: '#fff0f2',
+              removedColor: '#a6384b',
+              wordAddedBackground: '#ccebd9',
+              wordRemovedBackground: '#f8d7df',
+              addedGutterBackground: '#def1e6',
+              removedGutterBackground: '#fbe5e9',
+              gutterBackground: '#f3f7f8',
+              gutterColor: '#667a83',
             },
           },
         }}

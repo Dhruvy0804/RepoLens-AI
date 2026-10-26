@@ -12,10 +12,17 @@ from pydantic import BaseModel, Field, HttpUrl
 
 class AnalyzeRequest(BaseModel):
     repo_url: str = Field(..., description="GitHub repository URL (https://github.com/...)")
-    issue_description: str = Field(..., description="Natural-language bug report")
+    issue_description: str = Field(..., min_length=1, max_length=20000, description="Natural-language bug report")
     issue_id: Optional[str] = Field(None, description="Optional issue identifier for tracking")
     run_verification: bool = Field(False, description="Whether to run Docker-based fix verification")
-    rag_top_k: Optional[int] = Field(None, description="Override RAG top-K retrieval count")
+    rag_top_k: Optional[int] = Field(None, ge=1, le=20, description="Override RAG top-K retrieval count")
+    failure_logs: str = Field(default="", max_length=100000)
+    commit_sha: Optional[str] = Field(None, pattern=r"^[0-9a-fA-F]{40}$")
+    base_commit_sha: Optional[str] = Field(None, pattern=r"^[0-9a-fA-F]{40}$")
+    pr_number: Optional[int] = Field(None, ge=1)
+    generate_regression_test: bool = False
+    test_command: Optional[str] = Field(None, max_length=2000)
+    docker_image: Optional[str] = Field(None, pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_./:@-]{0,255}$")
 
 
 class LocalizeRequest(BaseModel):
@@ -34,11 +41,11 @@ class GenerateFixRequest(BaseModel):
 
 
 class RunExperimentRequest(BaseModel):
+    use_failure_logs: bool = True
     bug_dataset_path: str = Field(..., description="Path to ground-truth bug dataset JSON")
-    repo_url: str
-    approaches: List[str] = Field(default=["keyword", "structural", "llm_only", "rag_llm"])
-    top_k: int = 5
-    experiment_id: Optional[str] = None
+    repo_url: str = ""
+    approaches: List[str] = Field(default=["keyword", "structural", "llm_only", "rag_llm"], min_length=1)
+    top_k: int = Field(default=5, ge=1, le=20)
 
 
 # ---------------------------------------------------------------------------
@@ -152,6 +159,10 @@ class AnalysisResponse(BaseModel):
     verification: Optional[Dict[str, Any]] = None
 
     error: Optional[str] = None
+    failure_evidence: Dict[str, Any] = Field(default_factory=dict)
+    revision: Dict[str, Any] = Field(default_factory=dict)
+    regression_test: Optional[Dict[str, Any]] = None
+    telemetry: Dict[str, Any] = Field(default_factory=dict)
 
 
 class HistoryItem(BaseModel):
@@ -174,7 +185,7 @@ class EvaluationSummaryResponse(BaseModel):
     mrr: float
     file_level_top1: float
     avg_latency_ms: Optional[float] = None
-    avg_tokens: Optional[int] = None
+    avg_tokens: Optional[float] = None
 
 
 class EvaluationPreviewResponse(BaseModel):

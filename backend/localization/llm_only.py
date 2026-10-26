@@ -4,19 +4,14 @@ Approach C — LLM Without RAG.
 The LLM receives the issue + a controlled sample of SOURCE-ONLY repository code.
 No FAISS vector retrieval is used — this measures pure LLM reasoning capability.
 
-Key fixes (Phase 2):
-  1. Path normalization: Windows backslashes ↔ forward slashes (LLM always uses /)
-  2. Multi-strategy lookup: exact path, forward-slash normalized, filename-only, stem-only
-  3. Fuzzy function matching: strip common prefixes/suffixes that LLMs hallucinate
-  4. Invalid predictions are preserved as rejected_predictions (never silently dropped)
-  5. Status codes: SUCCESS | TIMEOUT | API_ERROR | PARSING_ERROR | EMPTY_RESPONSE
-  6. Explicit pipeline_stages list for UI visibility
+Predictions use exact repository paths and unambiguous function names.
+Malformed JSON is reported as a parsing failure; prose is not converted into guesses.
 """
 from __future__ import annotations
+import hashlib
 import logging
 import re
 import time
-from pathlib import PurePosixPath, PureWindowsPath
 from typing import List, Optional, Tuple
 
 from core.models import (
@@ -33,46 +28,17 @@ from config.settings import settings
 
 logger = logging.getLogger(__name__)
 
-MAX_SAMPLE_CHARS      = 5_000
-MAX_VERBATIM_FUNCTIONS = 20
+MAX_SAMPLE_CHARS      = settings.context_max_chars
+MAX_VERBATIM_FUNCTIONS = settings.code_sample_max_functions
 
 
 # ---------------------------------------------------------------------------
 # Path normalisation helpers
 # ---------------------------------------------------------------------------
 
-def _normalise_path(p: str) -> str:
-    """Convert any path to forward-slash, lower-case for comparison."""
-    return p.replace("\\", "/").lower().strip("/")
-
-
 def _build_lookup_index(functions: List[FunctionUnit]) -> dict:
-    """
-    Build a multi-key lookup index for fast validation.
-
-    Keys stored (all lower-cased, forward-slashed):
-      (norm_full_path, norm_fn_name)     → FunctionUnit
-      (filename_only,  norm_fn_name)     → FunctionUnit
-      (stem_only,      norm_fn_name)     → FunctionUnit
-
-    This lets us match:
-      "app/services/discount_service.py" :: "calculate_discount"
-      even when the parser stored "app\\services\\discount_service.py"
-    """
-    index: dict[tuple[str, str], FunctionUnit] = {}
-
-    for u in functions:
-        norm_path = _normalise_path(u.file_path)
-        norm_fn   = u.function_name.lower()
-        filename  = PurePosixPath(norm_path).name          # "discount_service.py"
-        stem      = PurePosixPath(norm_path).stem           # "discount_service"
-
-        for path_key in [norm_path, filename, stem]:
-            key = (path_key, norm_fn)
-            if key not in index:
-                index[key] = u
-
-    return index
+    """Index every parsed function without collapsing same-name methods."""
+    return {u.chunk_id: u for u in functions}
 
 
 def _lookup_unit(
@@ -80,40 +46,14 @@ def _lookup_unit(
     fn_pred: str,
     index: dict,
 ) -> Optional[FunctionUnit]:
-    """
-    Try multiple normalisation strategies to match an LLM prediction
-    against the real repository index.
-
-    Returns the matched FunctionUnit or None.
-    """
-    norm_file = _normalise_path(file_pred)
-    norm_fn   = fn_pred.lower().strip()
-
-    filename = PurePosixPath(norm_file).name
-    stem     = PurePosixPath(norm_file).stem
-
-    # Strategy 1: exact normalised match
-    for path_key in [norm_file, filename, stem]:
-        u = index.get((path_key, norm_fn))
-        if u:
-            return u
-
-    # Strategy 2: partial path suffix match  (e.g. LLM says "services/discount_service.py")
-    for (pk, fk), u in index.items():
-        if norm_file.endswith(pk) or pk.endswith(norm_file):
-            if fk == norm_fn:
-                return u
-
-    # Strategy 3: file match, fuzzy function name (LLM may add/drop underscores/prefixes)
-    for (pk, fk), u in index.items():
-        file_match = (pk == norm_file or pk == filename or pk == stem
-                      or norm_file.endswith(pk) or pk.endswith(norm_file))
-        if file_match:
-            # Fuzzy: one is a substring of the other
-            if norm_fn in fk or fk in norm_fn:
-                return u
-
-    return None
+    """Resolve exact canonical paths and unambiguous function names."""
+    norm_file = file_pred.replace("\\", "/").removeprefix("./").strip("/")
+    matches = {
+        u.chunk_id: u for u in index.values()
+        if u.file_path.replace("\\", "/").removeprefix("./") == norm_file
+        and fn_pred.strip() in (u.function_name, u.qualified_name)
+    }
+    return next(iter(matches.values())) if len(matches) == 1 else None
 
 
 # ---------------------------------------------------------------------------
@@ -140,8 +80,9 @@ def _build_code_sample(functions: List[FunctionUnit], max_chars: int = MAX_SAMPL
         if i < MAX_VERBATIM_FUNCTIONS:
             snippet = (
                 f"# FILE: {fwd_path}\n"
+                f"# Function: {unit.qualified_name}\n"
                 f"# Lines {unit.start_line}-{unit.end_line}\n"
-                f"{unit.source_code[:600]}\n"
+                f"{unit.source_code[:settings.code_sample_function_chars]}\n"
             )
         else:
             snippet = f"# FILE: {fwd_path} | def {unit.function_name}() line {unit.start_line}\n"
@@ -152,7 +93,7 @@ def _build_code_sample(functions: List[FunctionUnit], max_chars: int = MAX_SAMPL
         lines.append(snippet)
         total += len(snippet)
 
-    sample = "\n".join(lines)
+    sample = "\n".join(lines)[:max_chars]
     return sample, len(sample)
 
 
@@ -202,43 +143,6 @@ def _try_extract_json(text: str) -> Optional[dict]:
     return None
 
 
-def _heuristic_extract(text: str, functions: List[FunctionUnit]) -> List[dict]:
-    """Last-resort heuristic extraction from LLM prose."""
-    index = _build_lookup_index(functions)
-    found: List[dict] = []
-    seen_chunks: set = set()
-
-    patterns = [
-        r'`?([a-zA-Z0-9_/\\\.]+\.(?:py|js|ts|jsx|tsx))`?\s*[:\-–]\s*[`\'"]?(\w+)[`\'"]?',
-        r'function\s+`?(\w+)`?',
-        r'in\s+`?(\w+)`?\s+(?:function|method)',
-    ]
-
-    for pattern in patterns:
-        for m in re.finditer(pattern, text, re.IGNORECASE):
-            groups = m.groups()
-            for (pk, fk), u in index.items():
-                if any(g and (g.lower() in pk or g.lower() == fk) for g in groups):
-                    if u.chunk_id not in seen_chunks and is_source_file(u.file_path):
-                        seen_chunks.add(u.chunk_id)
-                        found.append({
-                            "rank": len(found) + 1,
-                            "file": u.file_path.replace("\\", "/"),
-                            "function": u.function_name,
-                            "line_start": u.start_line,
-                            "line_end": u.end_line,
-                            "reason": f"Heuristic match from prose: {m.group(0)[:80]}",
-                            "evidence_strength": "Low",
-                        })
-                        if len(found) >= 3:
-                            return found
-    return found
-
-
-# ---------------------------------------------------------------------------
-# Prediction parser + validator
-# ---------------------------------------------------------------------------
-
 def _parse_and_validate_predictions(
     raw: dict,
     functions: List[FunctionUnit],
@@ -252,13 +156,14 @@ def _parse_and_validate_predictions(
         - rejected_items: list of dicts with reason, for research integrity reporting
     """
     index  = _build_lookup_index(functions)
-    raw_preds = raw.get("predictions", [])
+    raw_preds = raw.get("predictions", []) if isinstance(raw, dict) else []
     if not isinstance(raw_preds, list):
         raw_preds = []
 
     valid:    List[PredictedLocation] = []
     rejected: List[dict] = []
 
+    seen = set()
     for item in raw_preds:
         if not isinstance(item, dict):
             rejected.append({"item": str(item), "reason": "not a dict"})
@@ -281,16 +186,20 @@ def _parse_and_validate_predictions(
             rejected.append({
                 "file": file_pred,
                 "function": fn_pred,
-                "reason": f"not found in repository index (tried normalised path, filename-only, stem-only, suffix-match, fuzzy-fn)",
+                "reason": f"not an exact unambiguous file/function in the supplied source index",
                 "llm_line_start": item.get("line_start"),
                 "llm_line_end": item.get("line_end"),
             })
             logger.warning(
-                "[LLM-Only] REJECTED: file=%r fn=%r — no matching function in repo index",
+                "[LLM-Only] REJECTED: file=%r fn=%r — no exact matching function in repo index",
                 file_pred, fn_pred,
             )
             continue
 
+        if unit.chunk_id in seen:
+            rejected.append({"file": file_pred, "function": fn_pred, "reason": "duplicate prediction"})
+            continue
+        seen.add(unit.chunk_id)
         strength_raw = item.get("evidence_strength", item.get("confidence", "Low"))
         try:
             strength = EvidenceStrength(str(strength_raw).capitalize())
@@ -301,7 +210,7 @@ def _parse_and_validate_predictions(
         ctype   = "supporting_evidence" if is_test else "primary"
 
         valid.append(PredictedLocation(
-            rank=item.get("rank", len(valid) + 1),
+            rank=len(valid) + 1,
             file=unit.file_path.replace("\\", "/"),   # canonical forward-slash
             function=unit.function_name,
             class_name=unit.class_name,
@@ -345,7 +254,7 @@ class LLMOnlyLocalizer:
         commit_hash: str,
         top_k: int = 5,
     ) -> LocalizationResult:
-        start  = time.time()
+        start  = time.perf_counter()
         stages: List[str] = []
 
         client = get_llm_client()
@@ -373,13 +282,13 @@ class LLMOnlyLocalizer:
             raw_text, usage = client.complete(
                 system_prompt=LLM_ONLY_SYSTEM,
                 user_prompt=user_prompt,
-                max_tokens=400,   # a 5-prediction JSON is ~200-300 tokens; 400 gives headroom
+                max_tokens=settings.llm_max_tokens,   # a 5-prediction JSON is ~200-300 tokens; 400 gives headroom
                 temperature=0.0,
             )
             stages.append("llm_response_received")
             logger.info("[LLM-Only] Raw response (%d chars): %s", len(raw_text), raw_text[:400])
         except Exception as exc:
-            elapsed = (time.time() - start) * 1000
+            elapsed = (time.perf_counter() - start) * 1000
             err_str = str(exc)
             status  = "TIMEOUT" if "timeout" in err_str.lower() else "API_ERROR"
             logger.error("[LLM-Only] LLM call failed (%s): %s", status, exc)
@@ -389,6 +298,8 @@ class LLMOnlyLocalizer:
                 predictions=[], model=settings.llm_model,
                 prompt_version=PROMPT_VERSION, latency_ms=elapsed,
                 status=status, error=str(exc),
+                raw_response=locals().get("raw_text"),
+                prompt_sha256=hashlib.sha256((LLM_ONLY_SYSTEM + user_prompt).encode()).hexdigest() if "user_prompt" in locals() else None,
                 pipeline_stages=stages, context_size_chars=context_size,
             )
 
@@ -396,30 +307,21 @@ class LLMOnlyLocalizer:
         stages.append("parsing")
         raw_dict = _try_extract_json(raw_text)
 
-        if raw_dict is None:
-            logger.warning("[LLM-Only] JSON parse failed, trying heuristic extraction")
-            stages.append("heuristic_fallback")
-            heuristic_items = _heuristic_extract(raw_text, functions)
-            if heuristic_items:
-                raw_dict = {"predictions": heuristic_items}
-                logger.info("[LLM-Only] Heuristic extracted %d items", len(heuristic_items))
-            else:
-                elapsed = (time.time() - start) * 1000
-                return LocalizationResult(
-                    approach=LocalizationApproach.LLM_ONLY,
-                    issue_id=issue_id, repository=repo_url, commit_hash=commit_hash,
-                    predictions=[], model=settings.llm_model,
-                    prompt_version=PROMPT_VERSION, latency_ms=elapsed,
-                    status="PARSING_ERROR",
-                    error=f"LLM response not parseable as JSON or prose. Preview: {raw_text[:300]}",
-                    pipeline_stages=stages, context_size_chars=context_size, token_usage=usage,
-                )
+        if not isinstance(raw_dict, dict):
+            return LocalizationResult(
+                approach=LocalizationApproach.LLM_ONLY, issue_id=issue_id,
+                repository=repo_url, commit_hash=commit_hash, model=settings.llm_model,
+                status="PARSING_ERROR", error="Response must be a JSON object with predictions.",
+                latency_ms=(time.perf_counter() - start) * 1000, token_usage=usage,
+                raw_response=locals().get("raw_text"),
+                prompt_sha256=hashlib.sha256((LLM_ONLY_SYSTEM + user_prompt).encode()).hexdigest() if "user_prompt" in locals() else None,
+                pipeline_stages=stages, context_size_chars=context_size,
+            )
 
-        # ── Validate ─────────────────────────────────────────────────
         stages.append("validation")
         predictions, rejected = _parse_and_validate_predictions(raw_dict, functions)
 
-        elapsed = (time.time() - start) * 1000
+        elapsed = (time.perf_counter() - start) * 1000
 
         if rejected:
             logger.warning(
@@ -440,7 +342,10 @@ class LLMOnlyLocalizer:
                     f"Rejected: {[r.get('file','?')+'::'+r.get('function','?') for r in rejected]}. "
                     f"Raw: {raw_text[:200]}"
                 ),
+                raw_response=locals().get("raw_text"),
+                prompt_sha256=hashlib.sha256((LLM_ONLY_SYSTEM + user_prompt).encode()).hexdigest() if "user_prompt" in locals() else None,
                 pipeline_stages=stages, context_size_chars=context_size, token_usage=usage,
+                rejected_predictions=rejected,
             )
 
         stages.append("complete")
@@ -459,7 +364,9 @@ class LLMOnlyLocalizer:
             model=settings.llm_model, prompt_version=PROMPT_VERSION,
             latency_ms=elapsed, token_usage=usage,
             status="SUCCESS",
-            pipeline_stages=stages, context_size_chars=context_size,
+            raw_response=locals().get("raw_text"),
+                prompt_sha256=hashlib.sha256((LLM_ONLY_SYSTEM + user_prompt).encode()).hexdigest() if "user_prompt" in locals() else None,
+                pipeline_stages=stages, context_size_chars=context_size,
             num_source_predictions=len(source_preds),
             num_test_predictions=len(test_preds),
             rejected_predictions=rejected,

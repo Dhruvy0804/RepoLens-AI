@@ -1,0 +1,29 @@
+{
+  "github_pr": {
+    "status": "unavailable",
+    "error": "Cannot resolve pull request: Client error '403 rate limit exceeded' for url 'https://api.github.com/repos/pallets/flask/pulls/1'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403"
+  },
+  "embedding_cache": {
+    "status": "passed",
+    "first": {
+      "enabled": true,
+      "total_chunks": 1,
+      "reused_chunks": 0,
+      "embedded_chunks": 1,
+      "backend": "ollama/nomic-embed-text",
+      "model": "nomic-embed-text",
+      "duration_ms": 7023.227,
+      "note": null
+    },
+    "second": {
+      "enabled": true,
+      "total_chunks": 1,
+      "reused_chunks": 1,
+      "embedded_chunks": 0,
+      "backend": "ollama/nomic-embed-text",
+      "model": "nomic-embed-text",
+      "duration_ms": 2244.073,
+      "note": null
+    }
+  }
+}

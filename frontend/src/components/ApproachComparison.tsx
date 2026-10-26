@@ -26,7 +26,7 @@ export default function ApproachComparison({ summaries }: Props) {
       <div className="card-header"><BarChart2 size={14} />Approach Comparison</div>
       <table className="w-full text-sm">
         <thead>
-          <tr className="text-xs text-gray-500 border-b border-gray-800">
+          <tr className="text-xs text-slate-500 border-b border-slate-200">
             <th className="text-left pb-2 font-medium">Approach</th>
             <th className="text-left pb-2 font-medium">Top Prediction</th>
             <th className="text-left pb-2 font-medium">Rank</th>
@@ -34,41 +34,41 @@ export default function ApproachComparison({ summaries }: Props) {
             <th className="text-right pb-2 font-medium">Latency</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-gray-800/50">
+        <tbody className="divide-y divide-slate-200/50">
           {sorted.map((s) => (
             <tr key={s.approach} className="py-2">
               <td className="py-2.5 pr-4">
-                <span className="font-medium text-gray-200">
+                <span className="font-medium text-slate-800">
                   {APPROACH_LABELS[s.approach] || s.approach}
                 </span>
               </td>
               <td className="py-2.5 pr-4">
                 {s.top_prediction_file ? (
-                  <span className="font-mono text-xs text-blue-400">
+                  <span className="font-mono text-xs text-blue-700">
                     {s.top_prediction_file.split('/').pop()}
-                    <span className="text-gray-500">::</span>
-                    <span className="text-yellow-400">{s.top_prediction_function}()</span>
+                    <span className="text-slate-500">::</span>
+                    <span className="text-amber-700">{s.top_prediction_function}()</span>
                   </span>
                 ) : (
-                  <span className="text-gray-600 text-xs">{s.error || 'N/A'}</span>
+                  <span className="text-slate-500 text-xs">{s.error || 'N/A'}</span>
                 )}
               </td>
               <td className="py-2.5 pr-4">
                 {s.top_prediction_rank != null
-                  ? <span className="font-mono text-gray-300">#{s.top_prediction_rank}</span>
-                  : <span className="text-gray-600">—</span>
+                  ? <span className="font-mono text-slate-700">#{s.top_prediction_rank}</span>
+                  : <span className="text-slate-500">—</span>
                 }
               </td>
               <td className="py-2.5 pr-4">
                 {s.evidence_strength
                   ? <EvidenceBadge strength={s.evidence_strength} />
-                  : <span className="text-gray-600">—</span>
+                  : <span className="text-slate-500">—</span>
                 }
               </td>
               <td className="py-2.5 text-right">
                 {s.latency_ms != null
-                  ? <span className="font-mono text-xs text-gray-500">{s.latency_ms.toFixed(0)}ms</span>
-                  : <span className="text-gray-600">—</span>
+                  ? <span className="font-mono text-xs text-slate-500">{s.latency_ms.toFixed(0)}ms</span>
+                  : <span className="text-slate-500">—</span>
                 }
               </td>
             </tr>

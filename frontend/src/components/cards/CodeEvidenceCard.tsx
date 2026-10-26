@@ -25,7 +25,7 @@ export default function CodeEvidenceCard({ result }: Props) {
       <div className="card-header"><Code2 size={14} />Code Evidence</div>
 
       {/* Tab switcher */}
-      <div className="flex gap-1 mb-4 border-b border-gray-800 pb-1">
+      <div className="flex gap-1 mb-4 border-b border-slate-200 pb-1">
         {tabs.map(t => (
           <button
             key={t.id}
@@ -33,8 +33,8 @@ export default function CodeEvidenceCard({ result }: Props) {
             className={clsx(
               'px-3 py-1.5 text-xs rounded-md transition-colors',
               tab === t.id
-                ? 'bg-brand-500/20 text-brand-300'
-                : 'text-gray-500 hover:text-gray-300'
+                ? 'bg-brand-500/20 text-brand-700'
+                : 'text-slate-500 hover:text-slate-700'
             )}
           >
             {t.label}
@@ -44,7 +44,7 @@ export default function CodeEvidenceCard({ result }: Props) {
 
       {tab === 'root_cause' && top && (
         <div className="space-y-2">
-          <div className="text-xs text-gray-500 mb-2">
+          <div className="text-xs text-slate-500 mb-2">
             Most suspicious location — {top.file} :: {top.function}()
           </div>
           <CodeViewer
@@ -62,11 +62,11 @@ export default function CodeEvidenceCard({ result }: Props) {
       {tab === 'related' && (
         <div className="space-y-4">
           {related.length === 0 && (
-            <p className="text-gray-500 text-sm">No related code locations identified.</p>
+            <p className="text-slate-500 text-sm">No related code locations identified.</p>
           )}
           {related.map((pred) => (
             <div key={pred.rank}>
-              <div className="text-xs text-gray-500 mb-1.5">
+              <div className="text-xs text-slate-500 mb-1.5">
                 #{pred.rank} — {pred.file} :: {pred.function}()
               </div>
               <CodeViewer
@@ -82,13 +82,13 @@ export default function CodeEvidenceCard({ result }: Props) {
       {tab === 'retrieved' && (
         <div className="space-y-3">
           {result.rag_llm_predictions.length === 0 && (
-            <p className="text-gray-500 text-sm">No RAG evidence available (RAG+LLM approach may not have run).</p>
+            <p className="text-slate-500 text-sm">No RAG evidence available (RAG+LLM approach may not have run).</p>
           )}
           {result.rag_llm_predictions.map((pred) => (
-            <div key={pred.rank} className="border border-gray-800 rounded-lg overflow-hidden">
-              <div className="px-3 py-2 bg-gray-800/40 text-xs text-gray-400 flex items-center justify-between">
+            <div key={pred.rank} className="border border-slate-200 rounded-lg overflow-hidden">
+              <div className="px-3 py-2 bg-slate-50/40 text-xs text-slate-500 flex items-center justify-between">
                 <span className="font-mono">{pred.file} :: {pred.function}()</span>
-                <span className="text-gray-600">Rank #{pred.rank}</span>
+                <span className="text-slate-500">Rank #{pred.rank}</span>
               </div>
               <CodeViewer
                 code={pred.source_code || '# Source unavailable'}

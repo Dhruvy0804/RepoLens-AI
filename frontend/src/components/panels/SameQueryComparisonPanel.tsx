@@ -45,10 +45,7 @@ function hallucination_rate(detail: ApproachDetail | undefined): string {
 
 function mrr(detail: ApproachDetail | undefined): string {
   if (!detail) return na('approach not run')
-  const preds = (detail.top5_predictions ?? []).filter(p => !p.is_test_file)
-  if (!preds.length) return na('no source predictions')
-  // Without ground truth we can only report 1/rank_of_top1 = 1/1 (preliminary)
-  return `${(1 / (preds[0].rank || 1)).toFixed(3)} (preliminary — 1/top-1 rank, no ground truth)`
+  return na('requires ground truth; run an experiment')
 }
 
 // ─── row types ───────────────────────────────────────────────────────────────
@@ -74,7 +71,7 @@ function buildSections(
   return [
     {
       title: 'Localization Results',
-      color: 'text-blue-400',
+      color: 'text-blue-700',
       rows: [
         {
           label: 'Execution Status',
@@ -110,16 +107,16 @@ function buildSections(
             : na('no predictions'),
         },
         {
-          label: 'MRR (preliminary)',
+          label: 'MRR',
           llm:   mrr(llm),
           rag:   mrr(rag),
-          note:  'True MRR requires ground truth. Value shown is 1/rank_of_top1 for this run only.',
+          note:  'MRR is available only in evaluated experiments.',
         },
       ],
     },
     {
       title: 'Retrieval & Evidence',
-      color: 'text-green-400',
+      color: 'text-emerald-700',
       rows: [
         {
           label: 'Semantic Retrieval',
@@ -161,7 +158,7 @@ function buildSections(
     },
     {
       title: 'Quality & Hallucination',
-      color: 'text-yellow-400',
+      color: 'text-amber-700',
       rows: [
         {
           label: 'Hallucination Rate',
@@ -188,8 +185,8 @@ function buildSections(
         },
         {
           label: 'Accuracy / Correctness',
-          llm:   na('requires ground truth — run ShopBug experiment'),
-          rag:   na('requires ground truth — run ShopBug experiment'),
+          llm:   na('requires ground truth — run an experiment'),
+          rag:   na('requires ground truth — run an experiment'),
           note:  'Accuracy is calculated by the Evaluation module after predictions vs ground truth.',
         },
         {
@@ -206,7 +203,7 @@ function buildSections(
     },
     {
       title: 'Performance',
-      color: 'text-purple-400',
+      color: 'text-violet-700',
       rows: [
         {
           label: 'Latency (wall clock)',
@@ -260,7 +257,7 @@ function buildSections(
     },
     {
       title: 'Generated Fix',
-      color: 'text-orange-400',
+      color: 'text-orange-700',
       rows: [
         {
           label: 'Test-Pass Rate',
@@ -290,28 +287,28 @@ function MetricRow({
 
   return (
     <>
-      <tr className="border-b border-gray-800/40 hover:bg-gray-800/20 transition-colors">
-        <td className="px-3 py-2 text-xs text-gray-400 align-top">
+      <tr className="border-b border-slate-200/40 hover:bg-slate-50/20 transition-colors">
+        <td className="px-3 py-2 text-xs text-slate-500 align-top">
           <div className="flex items-center gap-1">
             {label}
             {note && (
               <button onClick={() => setExpanded(v => !v)}
-                className="text-gray-600 hover:text-gray-400 transition-colors ml-1">
+                className="text-slate-500 hover:text-slate-500 transition-colors ml-1">
                 {expanded ? <ChevronUp size={10}/> : <ChevronDown size={10}/>}
               </button>
             )}
           </div>
         </td>
-        <td className={clsx('px-3 py-2 text-xs align-top max-w-[220px]', llmIsNA ? 'text-gray-600' : 'text-yellow-300')}>
+        <td className={clsx('px-3 py-2 text-xs align-top max-w-[220px]', llmIsNA ? 'text-slate-500' : 'text-amber-700')}>
           {llm}
         </td>
-        <td className={clsx('px-3 py-2 text-xs align-top max-w-[220px]', ragIsNA ? 'text-gray-600' : 'text-green-300')}>
+        <td className={clsx('px-3 py-2 text-xs align-top max-w-[220px]', ragIsNA ? 'text-slate-500' : 'text-emerald-700')}>
           {rag}
         </td>
       </tr>
       {expanded && note && (
-        <tr className="border-b border-gray-800/40">
-          <td colSpan={3} className="px-3 py-1.5 text-[10px] text-gray-600 italic bg-gray-800/20">
+        <tr className="border-b border-slate-200/40">
+          <td colSpan={3} className="px-3 py-1.5 text-[10px] text-slate-500 italic bg-slate-50/20">
             ℹ {note}
           </td>
         </tr>
@@ -341,60 +338,60 @@ export default function SameQueryComparisonPanel({ result }: Props) {
   }
 
   return (
-    <div className="card border border-gray-700/50">
+    <div className="card border border-slate-200/50">
       {/* Header */}
       <div className="card-header mb-4">
-        <AlertTriangle size={14} className="text-brand-400" />
+        <AlertTriangle size={14} className="text-brand-700" />
         <span className="font-semibold">LLM Only vs RAG + LLM — Same Query Comparison</span>
-        <span className="ml-2 text-xs text-gray-500">
+        <span className="ml-2 text-xs text-slate-500">
           Identical repository + issue submitted to both approaches
         </span>
       </div>
 
       {/* Approach labels */}
       <div className="flex gap-4 mb-4 text-xs">
-        <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-yellow-900/40 bg-yellow-950/10">
+        <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-200/40 bg-amber-50/10">
           <span className="w-2 h-2 rounded-full bg-yellow-400 shrink-0"/>
-          <span className="font-semibold text-yellow-300">LLM Only</span>
-          <span className="text-gray-500">— direct reasoning, no retrieval</span>
+          <span className="font-semibold text-amber-700">LLM Only</span>
+          <span className="text-slate-500">— direct reasoning, no retrieval</span>
         </div>
-        <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-green-900/40 bg-green-950/10">
+        <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-200/40 bg-emerald-50/10">
           <span className="w-2 h-2 rounded-full bg-green-400 shrink-0"/>
-          <span className="font-semibold text-green-300">RAG + LLM</span>
-          <span className="text-gray-500">— embedding + retrieval + reasoning</span>
+          <span className="font-semibold text-emerald-700">RAG + LLM</span>
+          <span className="text-slate-500">— embedding + retrieval + reasoning</span>
         </div>
       </div>
 
       {/* Issue confirmation */}
-      <div className="bg-gray-800/40 border border-gray-700 rounded-lg p-3 mb-4 text-xs">
-        <div className="text-gray-500 mb-1 uppercase tracking-wider text-[10px]">Issue submitted to both approaches</div>
-        <p className="text-gray-300 leading-relaxed">{result.issue_description}</p>
-        <div className="flex gap-4 mt-2 text-gray-500">
-          <span>Repo: <span className="text-gray-300 font-mono text-[10px]">{result.repo_url}</span></span>
-          <span>Commit: <span className="text-gray-300 font-mono">{result.commit_hash?.slice(0,8) ?? '—'}</span></span>
+      <div className="bg-slate-50/40 border border-slate-200 rounded-lg p-3 mb-4 text-xs">
+        <div className="text-slate-500 mb-1 uppercase tracking-wider text-[10px]">Issue submitted to both approaches</div>
+        <p className="text-slate-700 leading-relaxed">{result.issue_description}</p>
+        <div className="flex gap-4 mt-2 text-slate-500">
+          <span>Repo: <span className="text-slate-700 font-mono text-[10px]">{result.repo_url}</span></span>
+          <span>Commit: <span className="text-slate-700 font-mono">{result.commit_hash?.slice(0,8) ?? '—'}</span></span>
         </div>
       </div>
 
       {/* Collapsible metric sections */}
       {sections.map(section => (
-        <div key={section.title} className="mb-2 border border-gray-800 rounded-lg overflow-hidden">
+        <div key={section.title} className="mb-2 border border-slate-200 rounded-lg overflow-hidden">
           <button
             onClick={() => toggle(section.title)}
-            className="w-full flex items-center justify-between px-3 py-2 bg-gray-800/50 hover:bg-gray-800/70 transition-colors"
+            className="w-full flex items-center justify-between px-3 py-2 bg-slate-50/50 hover:bg-slate-50/70 transition-colors"
           >
             <span className={clsx('text-xs font-semibold', section.color)}>{section.title}</span>
             {openSections.has(section.title)
-              ? <ChevronUp size={13} className="text-gray-500"/>
-              : <ChevronDown size={13} className="text-gray-500"/>}
+              ? <ChevronUp size={13} className="text-slate-500"/>
+              : <ChevronDown size={13} className="text-slate-500"/>}
           </button>
 
           {openSections.has(section.title) && (
             <table className="w-full">
               <thead>
-                <tr className="border-b border-gray-800 text-[10px] text-gray-500">
+                <tr className="border-b border-slate-200 text-[10px] text-slate-500">
                   <th className="text-left px-3 py-1.5 font-medium w-[35%]">Metric</th>
-                  <th className="text-left px-3 py-1.5 font-medium text-yellow-500 w-[32%]">LLM Only</th>
-                  <th className="text-left px-3 py-1.5 font-medium text-green-500 w-[33%]">RAG + LLM</th>
+                  <th className="text-left px-3 py-1.5 font-medium text-amber-700 w-[32%]">LLM Only</th>
+                  <th className="text-left px-3 py-1.5 font-medium text-emerald-700 w-[33%]">RAG + LLM</th>
                 </tr>
               </thead>
               <tbody>
@@ -407,7 +404,7 @@ export default function SameQueryComparisonPanel({ result }: Props) {
         </div>
       ))}
 
-      <p className="text-[10px] text-gray-600 mt-3 italic">
+      <p className="text-[10px] text-slate-500 mt-3 italic">
         Metrics marked N/A are not fabricated. They require either ground truth (run the Evaluation experiment)
         or Docker verification (enable run_verification). All displayed values come from actual execution.
       </p>

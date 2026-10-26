@@ -5,15 +5,13 @@ export default {
     extend: {
       colors: {
         brand: {
-          50: '#f0f4ff',
-          100: '#e0eaff',
-          500: '#3b5bdb',
-          600: '#2f4ac5',
-          700: '#2441b0',
-          900: '#1a2d7a',
+          50: '#eff9f3', 100: '#d8efe4', 200: '#b3dac8', 300: '#81bca4',
+          400: '#429b7b', 500: '#16866b', 600: '#08745e', 700: '#075d4c',
+          800: '#164a3e', 900: '#12362f',
         },
       },
       fontFamily: {
+        sans: ['Inter', 'Segoe UI', 'sans-serif'],
         mono: ['JetBrains Mono', 'Fira Code', 'Menlo', 'monospace'],
       },
     },

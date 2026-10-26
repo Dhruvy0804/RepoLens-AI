@@ -1,0 +1,17 @@
+{
+  "status": "SUCCESS",
+  "file": "test_buglocalizer_smoke.py",
+  "language": "python",
+  "code": "import pytest\nfrom app.services.discount_service import calculate_discount\n\ndef test_calculate_discount():\n    price = 1000\n    discount_percent = 20\n    expected_final_price = 800\n    actual_final_price = calculate_discount(price, discount_percent)\n    assert actual_final_price == expected_final_price, \"The final price was not calculated correctly\"\n",
+  "error": null,
+  "raw_response": "Here is a regression test for the reported behavior, independent of a proposed patch:\n```\nimport pytest\nfrom app.services.discount_service import calculate_discount\n\ndef test_calculate_discount():\n    price = 1000\n    discount_percent = 20\n    expected_final_price = 800\n    actual_final_price = calculate_discount(price, discount_percent)\n    assert actual_final_price == expected_final_price, \"The final price was not calculated correctly\"\n```\nThis test imports the `calculate_discount` function from the `app.services.discount_service` module and defines a test case that calculates the discount for a price of 1000 with a 20% discount and checks that the final price is equal to 800, which is the expected value.\n\nThe test fails if the actual final price is not equal to the expected final price, indicating that there is an issue with the `calculate_discount` function. Once the issue is resolved, the test will pass and indicate that the fix has been successful.\n\nNote that this test does not mock any functions or use any external dependencies, making it a reliable way to test the behavior of the `calculate_discount` function without introducing any additional complexity or risk.",
+  "token_usage": {
+    "prompt_tokens": 287,
+    "completion_tokens": 301,
+    "total_tokens": 588
+  },
+  "response_format": "code_fence",
+  "explanation": "Extracted the model's single fenced test.",
+  "validation_source": "Previously captured live model response in regression-smoke.json; no new inference.",
+  "execution": "Not executed; Docker engine unavailable."
+}

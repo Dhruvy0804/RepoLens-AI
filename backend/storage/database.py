@@ -38,6 +38,13 @@ class AnalysisRow(Base):
     result_json = Column(Text)
 
 
+class ExperimentRunRow(Base):
+    __tablename__ = "experiment_runs"
+    id = Column(String, primary_key=True)
+    timestamp = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    result_json = Column(Text, nullable=False)
+
+
 class ExperimentRow(Base):
     __tablename__ = "experiments"
 
@@ -73,26 +80,9 @@ class FixRow(Base):
     timestamp = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
 
-class EvaluationPreviewRow(Base):
-    __tablename__ = "evaluation_previews"
-
-    id = Column(String, primary_key=True)
-    data_json = Column(Text, nullable=False)
-
-
 def init_db() -> None:
     """Create all tables if they don't exist."""
     Base.metadata.create_all(bind=engine)
-    from evaluation.demo_metrics import DEMO_EVALUATION
-
-    with SessionLocal() as db:
-        preview = db.get(EvaluationPreviewRow, "shopbug-demo-v1")
-        if preview is None:
-            db.add(EvaluationPreviewRow(
-                id="shopbug-demo-v1",
-                data_json=json.dumps(DEMO_EVALUATION),
-            ))
-            db.commit()
     logger.info("Database initialized: %s", settings.database_url)
 
 
@@ -111,12 +101,52 @@ class Database:
     def __init__(self, db: Session):
         self.db = db
 
-    def get_evaluation_preview(self) -> Optional[dict]:
-        """Retrieve the persisted illustrative evaluation dashboard data."""
-        row = self.db.get(EvaluationPreviewRow, "shopbug-demo-v1")
-        if not row:
-            return None
-        return json.loads(row.data_json)
+    def save_experiment_run(self, result: dict) -> None:
+        row = self.db.get(ExperimentRunRow, result["experiment_id"])
+        if row is None:
+            row = ExperimentRunRow(id=result["experiment_id"])
+            self.db.add(row)
+        row.result_json = json.dumps(result)
+        self.db.commit()
+
+    def get_experiment_run(self, experiment_id: Optional[str] = None) -> Optional[dict]:
+        row = (self.db.get(ExperimentRunRow, experiment_id) if experiment_id else
+               self.db.query(ExperimentRunRow).order_by(ExperimentRunRow.timestamp.desc()).first())
+        return json.loads(row.result_json) if row else None
+
+    def observability(self, limit=50) -> dict:
+        rows = self.db.query(AnalysisRow).order_by(AnalysisRow.timestamp.desc()).limit(limit).all()
+        stages, recent = {}, []
+        totals = {"duration_ms": 0, "tokens": 0, "reused_chunks": 0, "embedded_chunks": 0}
+        for row in rows:
+            value = json.loads(row.result_json or "{}")
+            trace = value.get("telemetry", {})
+            if not trace:
+                continue
+            cache = trace.get("index_cache", {})
+            item = {
+                "analysis_id": row.id, "repo_url": row.repo_url, "status": row.status,
+                "duration_ms": trace.get("duration_ms", 0), "tokens": trace.get("total_llm_tokens", 0),
+                "reused_chunks": cache.get("reused_chunks", 0), "embedded_chunks": cache.get("embedded_chunks", 0),
+            }
+            recent.append(item)
+            for key in totals:
+                totals[key] += item.get(key, 0)
+            for span in trace.get("stages", []):
+                stage = stages.setdefault(span["stage"], {"count": 0, "errors": 0, "duration_ms": 0})
+                stage["count"] += 1
+                stage["errors"] += span["status"] not in ("completed", "SUCCESS")
+                stage["duration_ms"] += span["duration_ms"]
+        return {
+            "analyses": len(recent), "failed_analyses": sum(r["status"] == "failed" for r in recent),
+            "total_tokens": totals["tokens"], "reused_chunks": totals["reused_chunks"],
+            "embedded_chunks": totals["embedded_chunks"],
+            "average_duration_ms": totals["duration_ms"] / len(recent) if recent else None,
+            "stages": [{"stage": name, "runs": v["count"], "errors": v["errors"],
+                        "average_duration_ms": v["duration_ms"] / v["count"]} for name, v in stages.items()],
+            "recent": recent,
+            "scope": "Most recent saved analyses; CPU and RSS exclude external model servers and GPUs.",
+        }
 
     def save_analysis(self, analysis_id: str, result_dict: dict) -> None:
         """Save or update a complete analysis result."""

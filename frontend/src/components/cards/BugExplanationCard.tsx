@@ -5,8 +5,8 @@ interface Props { explanation: BugExplanation }
 
 const Section = ({ label, text }: { label: string; text: string }) => (
   <div>
-    <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">{label}</div>
-    <p className="text-sm text-gray-200 leading-relaxed">{text}</p>
+    <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">{label}</div>
+    <p className="text-sm text-slate-800 leading-relaxed">{text}</p>
   </div>
 )
 
@@ -25,13 +25,13 @@ export default function BugExplanationCard({ explanation }: Props) {
       </div>
 
       {explanation.dependency_chain.length > 0 && (
-        <div className="mt-4 pt-4 border-t border-gray-800">
-          <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">
+        <div className="mt-4 pt-4 border-t border-slate-200">
+          <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
             Dependency Chain
           </div>
           <div className="flex flex-wrap gap-2">
             {explanation.dependency_chain.map((step, i) => (
-              <span key={i} className="text-xs font-mono text-gray-400 bg-gray-800 px-2 py-1 rounded">
+              <span key={i} className="text-xs font-mono text-slate-500 bg-slate-50 px-2 py-1 rounded">
                 {step}
               </span>
             ))}

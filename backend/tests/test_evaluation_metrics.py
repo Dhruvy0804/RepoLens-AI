@@ -12,7 +12,7 @@ from core.models import (
 )
 from evaluation.metrics import EvaluationEngine
 from pipeline import _rank_primary_predictions
-from storage.database import Base, Database, EvaluationPreviewRow
+from storage.database import Base, Database
 
 
 def prediction(file: str, function: str, rank: int) -> PredictedLocation:
@@ -39,24 +39,17 @@ def chunk(file: str, function: str) -> RetrievedChunkDetail:
 
 
 class EvaluationMetricsTests(unittest.TestCase):
-    def test_evaluation_preview_survives_database_session_reopen(self):
+    def test_experiment_survives_database_session_reopen(self):
         engine = create_engine("sqlite:///:memory:")
         Base.metadata.create_all(bind=engine)
         sessions = sessionmaker(bind=engine)
-        preview = {"summaries": [{"approach": "rag_llm", "top1_accuracy": 0.8}]}
-
+        result = {"experiment_id": "persisted-run", "summaries": [], "status": "completed"}
         try:
             with sessions() as db:
-                db.add(EvaluationPreviewRow(
-                    id="shopbug-demo-v1",
-                    data_json=json.dumps(preview),
-                ))
-                db.commit()
-
+                Database(db).save_experiment_run(result)
             with sessions() as db:
-                self.assertEqual(Database(db).get_evaluation_preview(), preview)
+                self.assertEqual(Database(db).get_experiment_run("persisted-run"), result)
         finally:
-            Base.metadata.drop_all(bind=engine)
             engine.dispose()
 
     def test_primary_ranking_prefers_cross_approach_consensus(self):
@@ -96,7 +89,7 @@ class EvaluationMetricsTests(unittest.TestCase):
                 prediction("src/a.py", "target", 1),
                 prediction("src/b.py", "other", 2),
             ],
-            ground_truth_file="app/src/a.py",
+            ground_truth_file="src/a.py",
             ground_truth_function="target",
             retrieved_chunks=[chunk("src/a.py", "target")],
             rejected_prediction_count=1,

@@ -1,160 +1,83 @@
-# Setup Guide
+# Setup
 
-## Prerequisites
+## Backend
 
-- Python 3.11+
-- Node.js 18+
-- Git
-- Docker (optional, for fix verification)
-- An OpenAI or Anthropic API key
+Use Python 3.11 or 3.12 and Git. In PowerShell, from the repository root:
 
----
+    cd backend
+    python -m venv .venv
+    .venv\Scripts\python -m pip install -r requirements.txt
+    Copy-Item .env.example .env
 
-## 1. Backend Setup
+Edit .env. It contains example local Ollama settings, all overridable. For a cloud provider, set LLM_PROVIDER, LLM_MODEL and LLM_API_KEY. LLM_BASE_URL optionally overrides its endpoint. OLLAMA_BASE_URL configures Ollama. Never put API keys in frontend variables.
 
-```bash
-cd backend
+For Ollama, start its service and pull the exact LLM_MODEL and EMBEDDING_MODEL selected in .env. Example model names are not mandatory choices.
 
-# Create virtual environment
-python -m venv .venv
-source .venv/bin/activate        # Linux/Mac
-# .venv\Scripts\activate         # Windows
+    .venv\Scripts\python -m uvicorn main:app --host 127.0.0.1 --port 8000
 
-# Install dependencies
-pip install -r requirements.txt
+The host and port are deployment choices. Update frontend BACKEND_URL and backend CORS_ORIGINS if changed. SQLite and workspaces default to paths relative to the backend working directory.
 
-# Copy and configure environment
-cp .env.example .env
-# Edit .env — set LLM_API_KEY, LLM_MODEL, etc.
-```
+## Frontend
 
-### Required .env values
+In a second terminal:
 
-```env
-LLM_PROVIDER=openai           # openai | anthropic | ollama
-LLM_MODEL=gpt-4o              # model name for your provider
-LLM_API_KEY=sk-...            # your API key
+    cd frontend
+    npm ci
+    Copy-Item .env.example .env
+    npm run dev
 
-EMBEDDING_MODEL=all-MiniLM-L6-v2   # sentence-transformers model
-RAG_TOP_K=5                         # top-K chunks for RAG retrieval
+Default development address: http://localhost:5173. API calls use same-origin /api through Vite's configurable proxy. BACKEND_URL sets the backend address; FRONTEND_PORT changes the dev port. Separately hosted APIs can use VITE_API_BASE_URL with matching CORS_ORIGINS. Restart Vite after environment changes.
 
-DATABASE_URL=sqlite:///./buglocalizer.db
-WORKSPACE_DIR=./workspaces
+## Evaluation
 
-ENABLE_DOCKER_VERIFICATION=true     # set false if Docker not available
-```
+DEFAULT_DATASET_PATH selects a dataset; the Evaluation page also accepts any server-side dataset JSON path. DEFAULT_REPO_URL is used only when entries omit their repository.
 
-### Start backend
+A dataset is a nonempty array with unique bug IDs. Each entry requires:
 
-```bash
-cd backend
-uvicorn main:app --reload --host 0.0.0.0 --port 8000
-```
+- bug_id and issue_description.
+- repo_url for public GitHub source, or repo_path for local source.
+- ground_truth_file and ground_truth_function.
+- Optional category, difficulty, issue_quality, scope and issue_type.
+- A full forty-character commit_hash for remote revision pinning.
+- Optional source_sha256 to pin scanned file content.
 
-API available at: http://localhost:8000
-Swagger docs:     http://localhost:8000/docs
+Local repo_path is relative to the dataset file. Source is parsed, never executed. An initial run records source_sha256; add that value to your dataset before research runs. Remote commits are checked out rather than overwritten with HEAD. Unpinned inputs are explicitly identified in exported repository metadata.
 
----
+The bundled local_smoke_dataset.json already pins its source hash. Run all four methods from backend:
 
-## 2. Frontend Setup
+    .venv\Scripts\python scripts/run_experiment.py --dataset local_smoke_dataset.json --output ..\results\local-smoke.json
 
-```bash
-cd frontend
-npm install
-npm run dev
-```
+Other datasets can use --dataset, --repo-url, --top-k and --approaches. CLI and API both save full results to SQLite. Latest results: /api/experiments/latest. Saved result: /api/experiments/{id}. Latest summaries: /api/evaluation/summary.
 
-Frontend available at: http://localhost:5173
+The original twenty-case ShopBug dataset references an unavailable external repository. It is not interchangeable with the bundled one-bug source.
 
----
+## Verification
 
-## 3. Connect to ShopBug
+Disabled by default. Build an image containing the target application's dependencies and pytest, set DOCKER_IMAGE, and enable ENABLE_DOCKER_VERIFICATION.
 
-In the Bug Analysis page, enter:
+A simple target-repository Dockerfile can use:
 
-```
-Repository URL:  https://github.com/your-username/shopbug
-Issue:           When I apply a 20% discount to a ₹1000 order,
-                 the final checkout amount is incorrect.
-```
+    FROM python:3.11-slim
+    COPY requirements.txt /tmp/requirements.txt
+    RUN pip install --no-cache-dir -r /tmp/requirements.txt pytest
 
-The system will:
-1. Clone the repository
-2. Parse all Python source files
-3. Run keyword search, structural analysis, LLM-only, and RAG+LLM localization
-4. Identify the most likely bug location
-5. Generate a bug explanation
-6. Propose a minimal fix
-7. Verify the fix in Docker (if enabled)
-8. Display the complete dashboard
+Build while dependency downloads are available. Verification itself runs without networking, with a read-only root, resource limits, and only a temporary repository copy mounted writable. It never installs packages at test time. Missing images, collection errors and zero executed tests cannot produce a verified result. Python pytest and JavaScript node:test verification are supported; other runners need an explicit noninteractive command and sufficient output evidence.
 
----
+Analysis API requests can opt in using run_verification=true. Localization experiments do not generate fixes or measure fix-test pass rates.
 
-## 4. Run a Research Experiment
+## Validation
 
-Prepare a bug dataset JSON:
+From backend:
 
-```json
-[
-  {
-    "bug_id": "B001",
-    "repo_url": "https://github.com/your-username/shopbug",
-    "issue_description": "When I apply a 20% discount to a ₹1000 order, the final checkout amount is incorrect.",
-    "ground_truth_file": "app/services/discount_service.py",
-    "ground_truth_function": "calculate_discount",
-    "category": "calculation",
-    "difficulty": "easy",
-    "issue_quality": "specific"
-  }
-]
-```
+    .venv\Scripts\python -m unittest discover -s tests -v
 
-Then run:
+From frontend:
 
-```bash
-curl -X POST http://localhost:8000/api/experiments/run \
-  -H "Content-Type: application/json" \
-  -d '{
-    "bug_dataset_path": "/path/to/dataset.json",
-    "repo_url": "https://github.com/your-username/shopbug",
-    "approaches": ["keyword", "structural", "llm_only", "rag_llm"],
-    "top_k": 5
-  }'
-```
+    npm run build
 
----
+This machine uses a local environment with shared preinstalled scientific packages and locally pinned OpenAI, Anthropic and HTTPX packages. A clean reproduction should install the complete requirements file in an isolated environment. Actual package versions are stored with experiments.
 
-## 5. Direct API Usage
 
-```bash
-# Health check
-curl http://localhost:8000/api/health
+## AI DevOps extensions
 
-# Analyze a repository
-curl -X POST http://localhost:8000/api/repositories/analyze \
-  -H "Content-Type: application/json" \
-  -d '{
-    "repo_url": "https://github.com/your-username/shopbug",
-    "issue_description": "Discount calculation is wrong",
-    "run_verification": false
-  }'
-
-# Get analysis by ID
-curl http://localhost:8000/api/analysis/{analysis_id}
-
-# List history
-curl http://localhost:8000/api/history
-```
-
----
-
-## Security Notes
-
-- Repository code is **never executed on the host** during localization
-- Fix verification runs inside an isolated Docker container with:
-  - No network access (`--network none`)
-  - Memory limit (512MB)
-  - CPU limit (1 core)
-  - Temporary filesystem
-- Only HTTPS GitHub URLs are accepted
-- Ground truth files are excluded from localization input
+See [DEVOPS.md](DEVOPS.md) for log input, commit/PR selection, generated tests, CI setup, embedding cache configuration and observability. New configuration variables are documented in backend/.env.example.

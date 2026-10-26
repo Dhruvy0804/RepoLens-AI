@@ -1,0 +1,15 @@
+[
+  {
+    "bug_id": "local-discount",
+    "repo_path": "../shopbug",
+    "source_sha256": "2d699fce04b474c267c4d3a31599ee622c084c74c97abb27cdde937d943a171c",
+    "issue_description": "Applying a 20 percent discount to an order priced at 1000 produces a checkout total of 200. I expected a total of 800.",
+    "ground_truth_file": "app/services/discount_service.py",
+    "ground_truth_function": "calculate_discount",
+    "category": "calculation",
+    "difficulty": "easy",
+    "issue_quality": "specific",
+    "scope": "single-file",
+    "issue_type": "user"
+  }
+]

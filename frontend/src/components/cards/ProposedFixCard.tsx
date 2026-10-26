@@ -24,16 +24,16 @@ export default function ProposedFixCard({ fix }: Props) {
 
       {/* File / function info */}
       <div className="flex items-center gap-3 mb-4 text-sm">
-        <span className="font-mono text-blue-400">{fix.file}</span>
-        <span className="text-gray-600">::</span>
-        <span className="font-mono text-yellow-300">{fix.function}()</span>
+        <span className="font-mono text-blue-700">{fix.file}</span>
+        <span className="text-slate-500">::</span>
+        <span className="font-mono text-amber-700">{fix.function}()</span>
         {fix.is_minimal && (
           <span className="badge badge-green ml-auto">Minimal fix</span>
         )}
       </div>
 
       {/* Tab switcher */}
-      <div className="flex gap-1 mb-4 border-b border-gray-800 pb-1">
+      <div className="flex gap-1 mb-4 border-b border-slate-200 pb-1">
         {tabs.map(t => (
           <button
             key={t.id}
@@ -41,8 +41,8 @@ export default function ProposedFixCard({ fix }: Props) {
             className={clsx(
               'px-3 py-1.5 text-xs rounded-md transition-colors',
               tab === t.id
-                ? 'bg-brand-500/20 text-brand-300'
-                : 'text-gray-500 hover:text-gray-300'
+                ? 'bg-brand-500/20 text-brand-700'
+                : 'text-slate-500 hover:text-slate-700'
             )}
           >
             {t.label}
@@ -77,11 +77,11 @@ export default function ProposedFixCard({ fix }: Props) {
 
       {/* Changed lines summary */}
       {fix.what_changed.length > 0 && (
-        <div className="mt-4 pt-4 border-t border-gray-800">
-          <div className="text-xs text-gray-500 uppercase tracking-wider mb-2">Changed Lines</div>
+        <div className="mt-4 pt-4 border-t border-slate-200">
+          <div className="text-xs text-slate-500 uppercase tracking-wider mb-2">Changed Lines</div>
           <ul className="space-y-1">
             {fix.what_changed.map((line, i) => (
-              <li key={i} className="text-xs font-mono text-gray-400">
+              <li key={i} className="text-xs font-mono text-slate-500">
                 • {line}
               </li>
             ))}

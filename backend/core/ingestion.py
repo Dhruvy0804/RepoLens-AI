@@ -6,10 +6,11 @@ Never executes repository code during ingestion.
 from __future__ import annotations
 import hashlib
 import logging
+import os
 import re
 import shutil
+import subprocess
 import time
-import uuid
 from pathlib import Path
 from typing import List, Optional
 
@@ -42,6 +43,22 @@ def _validate_github_url(url: str) -> bool:
     """Basic GitHub URL validation. Accepts https:// only."""
     pattern = r'^https://github\.com/[\w\-\.]+/[\w\-\.]+(?:\.git)?$'
     return bool(re.match(pattern, url.strip()))
+
+
+def run_git(*args: str, cwd: Optional[str] = None) -> str:
+    """Bound Git operations with a timeout supported on Windows and Unix."""
+    command = [git.Git.GIT_PYTHON_GIT_EXECUTABLE, *args]
+    try:
+        result = subprocess.run(
+            command, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=settings.clone_timeout_seconds, check=True,
+            env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+        )
+        return result.stdout
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError(f"Git operation timed out after {settings.clone_timeout_seconds} seconds.") from exc
+    except subprocess.CalledProcessError as exc:
+        raise GitCommandError(command, exc.returncode, stderr=exc.stderr, stdout=exc.stdout) from exc
 
 
 def _detect_language(repo_path: Path) -> str:
@@ -82,7 +99,7 @@ def _is_ground_truth_path(path: Path, exclusions: List[str]) -> bool:
     return False
 
 
-def clone_repository(url: str) -> tuple[str, str]:
+def clone_repository(url: str, commit: Optional[str] = None) -> tuple[str, str]:
     """
     Clone a GitHub repository into an isolated workspace directory.
 
@@ -94,6 +111,8 @@ def clone_repository(url: str) -> tuple[str, str]:
     """
     if not _validate_github_url(url):
         raise ValueError(f"Invalid or non-GitHub URL: {url!r}. Only https://github.com/... URLs are accepted.")
+    if commit and not re.fullmatch(r"[0-9a-fA-F]{40}", commit):
+        raise ValueError("commit_hash must be a full 40-character Git SHA.")
 
     # Create unique directory per clone
     repo_id = hashlib.md5(f"{url}{time.time()}".encode()).hexdigest()[:12]
@@ -105,16 +124,18 @@ def clone_repository(url: str) -> tuple[str, str]:
 
     logger.info("Cloning %s → %s", url, target)
     try:
-        repo = Repo.clone_from(
-            url,
-            str(target),
-            no_checkout=False,
-            depth=1,               # shallow clone for speed
-        )
-        commit_hash = repo.head.commit.hexsha
+        run_git("clone", "--depth=1", "--", url, str(target))
+        with Repo(str(target)) as repo:
+            if commit and repo.head.commit.hexsha != commit:
+                run_git("fetch", "--depth=1", "origin", commit, cwd=str(target))
+                run_git("checkout", "--detach", commit, cwd=str(target))
+            commit_hash = repo.head.commit.hexsha
+        size = sum(p.stat().st_size for p in target.rglob("*") if p.is_file())
+        if size > settings.max_repo_size_mb * 1024 * 1024:
+            raise ValueError("Repository exceeds MAX_REPO_SIZE_MB.")
         logger.info("Cloned. Commit: %s", commit_hash)
         return str(target), commit_hash
-    except GitCommandError as exc:
+    except (GitCommandError, ValueError) as exc:
         shutil.rmtree(target, ignore_errors=True)
         raise ValueError(f"Failed to clone repository: {exc}") from exc
 
@@ -134,7 +155,9 @@ def scan_source_files(
     root = Path(repo_path)
 
     # javascript covers both JS and TS files
-    if language == "javascript":
+    if language == "mixed":
+        extensions = LANGUAGE_EXTENSIONS["python"] + LANGUAGE_EXTENSIONS["javascript"]
+    elif language == "javascript":
         extensions = [".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx"]
     else:
         extensions = LANGUAGE_EXTENSIONS.get(language, [])
@@ -146,12 +169,14 @@ def scan_source_files(
     results: List[Path] = []
     for ext in extensions:
         for path in root.rglob(f"*{ext}"):
+            if path.is_symlink() or not path.resolve().is_relative_to(root.resolve()):
+                continue
             # Skip ignored directories
             parts = set(path.relative_to(root).parts)
             if parts & IGNORED_DIRS:
                 continue
             # Skip ground-truth paths
-            if _is_ground_truth_path(path, exclusions):
+            if _is_ground_truth_path(path.relative_to(root), exclusions):
                 logger.debug("Skipping ground-truth file: %s", path)
                 continue
             results.append(path)

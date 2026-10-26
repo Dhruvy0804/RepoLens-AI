@@ -138,6 +138,8 @@ class LocalizationResult(BaseModel):
     resource_usage: Optional[Dict[str, Any]] = None
     # Phase 3: hallucination / rejection tracking
     rejected_predictions: List[Dict[str, Any]] = Field(default_factory=list)
+    raw_response: Optional[str] = None
+    prompt_sha256: Optional[str] = None
 
 
 class RepoStats(BaseModel):
@@ -225,6 +227,12 @@ class VerificationResult(BaseModel):
     failed_after: int = 0
     notes: str = ""
     docker_used: bool = False
+    regression_reproduced: Optional[bool] = None
+    regression_fixed: Optional[bool] = None
+    regressions_detected: Optional[bool] = None
+    commands: Dict[str, str] = Field(default_factory=dict)
+    exit_codes: Dict[str, int] = Field(default_factory=dict)
+    outputs: Dict[str, str] = Field(default_factory=dict)
 
 
 # ---------------------------------------------------------------------------
@@ -260,6 +268,10 @@ class AnalysisResult(BaseModel):
     # Metadata
     timestamp: str = ""
     error: Optional[str] = None
+    failure_evidence: Dict[str, Any] = Field(default_factory=dict)
+    revision: Dict[str, Any] = Field(default_factory=dict)
+    regression_test: Optional[Dict[str, Any]] = None
+    telemetry: Dict[str, Any] = Field(default_factory=dict)
 
 
 # ---------------------------------------------------------------------------

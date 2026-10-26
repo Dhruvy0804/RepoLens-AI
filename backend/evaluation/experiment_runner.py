@@ -1,38 +1,28 @@
-"""
-Experiment runner.
-Executes all four localization approaches over a bug dataset and
-computes evaluation metrics.
-
-GROUND TRUTH SEPARATION:
-  Ground truth is only accessed HERE, after predictions are generated.
-  The localization pipeline never sees the ground truth.
-"""
+"""Paired experiments: every requested case counts, including failed model calls."""
 from __future__ import annotations
+import hashlib
+import importlib.metadata
 import json
 import logging
+import platform
 import time
 import uuid
-from dataclasses import dataclass, field
+from collections import Counter
+from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import List, Dict, Any, Optional
+from typing import Optional
 
-from core.models import (
-    LocalizationApproach,
-    LocalizationResult,
-    EvaluationRecord,
-    EvaluationSummary,
-)
-from core.ingestion import clone_repository, scan_source_files, _detect_language
-from core.parser import MultiFileParser
-from localization import (
-    KeywordSearchLocalizer,
-    StructuralAnalysisLocalizer,
-    LLMOnlyLocalizer,
-    RAGLLMLocalizer,
-)
-from localization.embeddings import CodeVectorStore
-from evaluation.metrics import EvaluationEngine
 from config.settings import settings
+from core.context import clean_context
+from core.ingestion import clone_repository, scan_source_files
+from core.models import LocalizationApproach, LocalizationResult
+from core.parser import MultiFileParser
+from evaluation.metrics import EvaluationEngine
+from localization import KeywordSearchLocalizer, StructuralAnalysisLocalizer, LLMOnlyLocalizer, RAGLLMLocalizer
+from localization.embeddings import CodeVectorStore
+from localization.file_classifier import is_source_file
+from localization.prompts import PROMPT_VERSION
 from localization.resource_monitor import run_with_resources
 
 logger = logging.getLogger(__name__)
@@ -40,7 +30,6 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class BugEntry:
-    """One entry from the bug dataset (ground truth)."""
     bug_id: str
     repo_url: str
     issue_description: str
@@ -52,264 +41,240 @@ class BugEntry:
     scope: str = ""
     issue_type: str = ""
     commit_hash: Optional[str] = None
+    repo_path: Optional[str] = None
+    source_sha256: Optional[str] = None
+    failure_logs: str = ""
 
 
-@dataclass
-class ExperimentResult:
-    experiment_id: str
-    bug_id: str
-    approach: LocalizationApproach
-    localization_result: LocalizationResult
-    evaluation_record: EvaluationRecord
-    latency_ms: float
-
-
-def load_bug_dataset(path: str, default_repo_url: Optional[str] = None) -> List[BugEntry]:
-    """
-    Load a bug dataset from a JSON file.
-    Expected format: list of dicts with keys matching BugEntry fields.
-    """
-    with open(path, encoding="utf-8") as f:
-        raw = json.load(f)
-
-    if not isinstance(raw, list):
-        raise ValueError("Bug dataset must be a JSON array.")
-
-    entries = []
+def load_bug_dataset(path: str, default_repo_url: Optional[str] = None) -> list[BugEntry]:
+    raw = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    if not isinstance(raw, list) or not raw:
+        raise ValueError("Dataset must be a non-empty JSON array.")
+    entries, seen = [], set()
     for item in raw:
         if not isinstance(item, dict):
-            raise ValueError("Each bug dataset entry must be a JSON object.")
-        required = {
+            raise ValueError("Every dataset entry must be an object.")
+        values = {
             "bug_id": item.get("bug_id"),
-            "repo_url": item.get("repo_url") or default_repo_url,
+            "repo_url": item.get("repo_url") or default_repo_url or "",
             "issue_description": item.get("issue_description") or item.get("issue_report"),
             "ground_truth_file": item.get("ground_truth_file") or item.get("root_cause_file"),
             "ground_truth_function": item.get("ground_truth_function") or item.get("root_cause_function"),
         }
-        missing = [key for key, value in required.items() if not value]
-        if missing:
-            raise ValueError(
-                f"Bug dataset entry {item.get('bug_id', '<unknown>')} is missing required fields: "
-                f"{', '.join(missing)}."
-            )
+        missing = [k for k, v in values.items() if k != "repo_url" and not v]
+        if missing or not (values["repo_url"] or item.get("repo_path")):
+            raise ValueError(f"Dataset entry {values['bug_id']}: missing {missing or ['repo_url or repo_path']}.")
+        if values["bug_id"] in seen:
+            raise ValueError(f"Duplicate bug_id: {values['bug_id']}")
+        seen.add(values["bug_id"])
+        local = item.get("repo_path")
         entries.append(BugEntry(
-            bug_id=required["bug_id"],
-            repo_url=required["repo_url"],
-            issue_description=required["issue_description"],
-            ground_truth_file=required["ground_truth_file"],
-            ground_truth_function=required["ground_truth_function"],
-            category=item.get("category", ""),
-            difficulty=item.get("difficulty", ""),
+            **values, category=item.get("category", ""), difficulty=item.get("difficulty", ""),
             issue_quality=item.get("issue_quality") or item.get("issue_report_quality", ""),
-            scope=item.get("scope", ""),
-            issue_type=item.get("issue_type", ""),
+            scope=item.get("scope", ""), issue_type=item.get("issue_type", ""),
             commit_hash=item.get("commit_hash"),
+            repo_path=str((Path(path).resolve().parent / local).resolve()) if local else None,
+            source_sha256=item.get("source_sha256"), failure_logs=item.get("failure_logs", ""),
         ))
     return entries
 
 
+def dataset_metadata(path: str, default_repo_url: str = "") -> dict:
+    entries = load_bug_dataset(path, default_repo_url)
+    return {
+        "name": Path(path).stem, "path": path, "total": len(entries),
+        "repositories": sorted({e.repo_url or e.repo_path for e in entries}),
+        "breakdowns": {d: dict(Counter(getattr(e, d) or "unspecified" for e in entries))
+                       for d in ("category", "difficulty", "issue_quality", "scope")},
+    }
+
+
 class ExperimentRunner:
-    """
-    Runs the full localization experiment over a bug dataset.
-    """
-
     def __init__(self, top_k: int = 5):
+        if not 1 <= top_k <= 20:
+            raise ValueError("top_k must be between 1 and 20.")
         self.top_k = top_k
-        self._keyword = KeywordSearchLocalizer()
-        self._structural = StructuralAnalysisLocalizer()
-        self._llm_only = LLMOnlyLocalizer()
         self._engine = EvaluationEngine()
-        self._rag_localizers: Dict[str, RAGLLMLocalizer] = {}
 
-    def run(
-        self,
-        dataset_path: str,
-        approaches: Optional[List[str]] = None,
-        default_repo_url: Optional[str] = None,
-    ) -> Dict[str, Any]:
-        """
-        Run experiment. Returns summary of results for all approaches.
-        """
-        approaches = approaches or ["keyword", "structural", "llm_only", "rag_llm"]
-        experiment_id = str(uuid.uuid4())
-        dataset = load_bug_dataset(dataset_path, default_repo_url=default_repo_url)
-        logger.info("Running experiment %s over %d bugs", experiment_id, len(dataset))
-
-        # Per-approach records
-        records: Dict[str, List[EvaluationRecord]] = {a: [] for a in approaches}
-        repositories: Dict[str, tuple[str, str, list]] = {}
-
+    def run(self, dataset_path: str, approaches=None, default_repo_url=None, use_failure_logs=True) -> dict:
+        approaches = list(dict.fromkeys(approaches if approaches is not None else [a.value for a in LocalizationApproach]))
+        if not approaches or any(a not in {v.value for v in LocalizationApproach} for a in approaches):
+            raise ValueError("Select one or more valid localization approaches.")
+        dataset_bytes = Path(dataset_path).read_bytes()
+        dataset = load_bug_dataset(dataset_path, default_repo_url)
+        repositories, preparation_errors, rag, index_builds = {}, {}, {}, []
+        records = {a: [] for a in approaches}
+        runs, failures, repository_info = [], [], []
+        started = time.perf_counter()
+        backend_root = Path(__file__).resolve().parent.parent
+        implementation = hashlib.sha256()
+        implementation_files = list(backend_root.glob("*.py"))
+        for directory in backend_root.iterdir():
+            if directory.is_dir() and (directory / "__init__.py").exists():
+                implementation_files.extend(directory.rglob("*.py"))
+        for file in sorted(implementation_files):
+            implementation.update(file.relative_to(backend_root).as_posix().encode())
+            implementation.update(file.read_bytes())
+        configuration = {
+            "implementation_sha256": implementation.hexdigest(),
+            "dataset_path": str(Path(dataset_path).resolve()),
+            "dataset_sha256": hashlib.sha256(dataset_bytes).hexdigest(),
+            "dataset": json.loads(dataset_bytes.decode("utf-8-sig")), "top_k": self.top_k,
+            "llm_provider": settings.llm_provider, "llm_model": settings.llm_model,
+            "embedding_model": settings.embedding_model, "prompt_version": PROMPT_VERSION,
+            "use_failure_logs": use_failure_logs, "temperature": 0, "llm_max_tokens": settings.llm_max_tokens,
+            "context_max_chars": settings.context_max_chars,
+            "code_sample_max_functions": settings.code_sample_max_functions,
+            "code_sample_function_chars": settings.code_sample_function_chars, "rag_chunk_chars": settings.rag_chunk_chars,
+            "rag_context_chunks": settings.rag_context_chunks, "dependency_chunks": settings.dependency_chunks,
+            "python": platform.python_version(), "platform": platform.platform(),
+            "packages": {n: importlib.metadata.version(n) for n in ("fastapi", "pydantic", "pydantic-settings", "numpy", "faiss-cpu", "sentence-transformers", "torch", "openai", "anthropic", "httpx", "pygments", "GitPython", "sqlalchemy", "psutil")},
+            "source_policy": "All supported languages; source functions only; comments/docstrings masked.",
+            "failure_policy": "Every requested bug/approach pair counts; failures are misses.",
+            "latency_policy": "Per-issue localization; index build recorded separately.",
+            "resource_policy": "Backend process only; model server and GPU excluded.",
+        }
         for bug in dataset:
-            logger.info("Processing bug: %s", bug.bug_id)
+            if not use_failure_logs:
+                from dataclasses import replace
+                bug = replace(bug, failure_logs="")
+            logger.info("Processing %s", bug.bug_id)
+            key = (bug.repo_path or bug.repo_url, bug.commit_hash)
+            functions, commit, preparation_error = [], bug.commit_hash or "", None
             try:
-                if bug.repo_url not in repositories:
-                    local_path, commit_hash = clone_repository(bug.repo_url)
-                    repo_root = Path(local_path)
-                    language = _detect_language(repo_root)
-                    source_files = scan_source_files(local_path, language)
-                    parser = MultiFileParser(language=language)
-                    functions = parser.parse_repository(source_files, repo_root)
-                    repositories[bug.repo_url] = (local_path, commit_hash, functions)
-                local_path, commit_hash, functions = repositories[bug.repo_url]
-                bug.commit_hash = commit_hash
-
-                if not functions:
-                    logger.warning("No functions for bug %s", bug.bug_id)
-                    continue
-
-                # Run each enabled approach
-                for approach_name in approaches:
-                    loc_result, resource_usage = run_with_resources(
-                        self._run_approach,
-                        approach_name,
-                        bug,
-                        functions,
-                        local_path,
-                        commit_hash,
-                    )
-                    if loc_result is None:
-                        continue
-                    loc_result.resource_usage = resource_usage
-
-                    # Evaluate predictions against ground truth (ONLY HERE)
-                    token_usage = loc_result.token_usage or {}
-                    token_count = token_usage.get("total_tokens")
-                    if token_count is None:
-                        prompt_tokens = token_usage.get("prompt_tokens")
-                        completion_tokens = token_usage.get("completion_tokens")
-                        if prompt_tokens is not None or completion_tokens is not None:
-                            token_count = (prompt_tokens or 0) + (completion_tokens or 0)
-                    resource_usage = loc_result.resource_usage or {}
-                    record = self._engine.evaluate_single(
-                        bug_id=bug.bug_id,
-                        approach=loc_result.approach,
-                        predictions=loc_result.predictions,
-                        ground_truth_file=bug.ground_truth_file,
-                        ground_truth_function=bug.ground_truth_function,
-                        category=bug.category,
-                        difficulty=bug.difficulty,
-                        issue_quality=bug.issue_quality,
-                        scope=bug.scope,
-                        issue_type=bug.issue_type,
-                        retrieved_chunks=(
-                            loc_result.retrieved_chunk_details
-                            [:self.top_k]
-                            if approach_name == "rag_llm"
-                            and "vector_retrieval" in loc_result.pipeline_stages
-                            else None
-                        ),
-                        rejected_prediction_count=len(loc_result.rejected_predictions),
-                        latency_ms=loc_result.latency_ms,
-                        token_count=token_count,
-                        cpu_avg_percent=resource_usage.get("cpu_avg_percent"),
-                        memory_peak_mb=resource_usage.get("memory_rss_mb_peak"),
-                    )
-                    records[approach_name].append(record)
-
+                if key in preparation_errors:
+                    raise ValueError(preparation_errors[key])
+                if key not in repositories:
+                    try:
+                        if bug.repo_path:
+                            root = Path(bug.repo_path)
+                            if bug.commit_hash:
+                                from git import Repo
+                                actual_commit = Repo(root, search_parent_directories=True).head.commit.hexsha
+                                if actual_commit != bug.commit_hash:
+                                    raise ValueError("Local Git revision differs from the dataset commit.")
+                                commit = actual_commit
+                            if not root.is_dir():
+                                raise ValueError(f"Local source directory not found: {root}")
+                        else:
+                            root_path, commit = clone_repository(bug.repo_url, bug.commit_hash)
+                            root = Path(root_path)
+                        files = scan_source_files(str(root), "mixed")
+                        digest = hashlib.sha256()
+                        for file in files:
+                            relative, content = file.relative_to(root).as_posix().encode(), file.read_bytes()
+                            digest.update(len(relative).to_bytes(8, "big") + relative)
+                            digest.update(len(content).to_bytes(8, "big") + content)
+                        source_hash = digest.hexdigest()
+                        if bug.source_sha256 and source_hash != bug.source_sha256:
+                            raise ValueError("Source SHA256 differs from the pinned dataset snapshot.")
+                        functions = [clean_context(u) for u in MultiFileParser("mixed").parse_repository(files, root)
+                                     if is_source_file(u.file_path)]
+                        if not functions:
+                            raise ValueError("No supported production functions parsed.")
+                        repositories[key] = (functions, commit, source_hash)
+                        repository_info.append({
+                            "repository": bug.repo_url or bug.repo_path, "commit_hash": commit or None,
+                            "source_sha256": source_hash, "functions": len(functions), "files": len(files),
+                            "pinned": bool(bug.source_sha256 if bug.repo_path else bug.commit_hash or bug.source_sha256),
+                        })
+                    except Exception as exc:
+                        preparation_errors[key] = str(exc)
+                        raise
+                functions, commit, source_hash = repositories[key]
+                if bug.source_sha256 and source_hash != bug.source_sha256:
+                    raise ValueError("Source SHA256 differs from this entry's pinned snapshot.")
+                # Coverage validation never selects the context supplied to a model.
+                expected = bug.ground_truth_file.replace("\\", "/").removeprefix("./")
+                if not any(u.file_path.replace("\\", "/") == expected
+                           and bug.ground_truth_function in (u.function_name, u.qualified_name) for u in functions):
+                    raise ValueError("Dataset target is not a parsed source function at this snapshot.")
             except Exception as exc:
-                logger.error("Experiment failed for bug %s: %s", bug.bug_id, exc)
-
-        # Compute summaries
-        summaries = []
-        for approach_name in approaches:
-            approach_enum = LocalizationApproach(approach_name)
-            summary = self._engine.summarize(approach_enum, records[approach_name])
-            summaries.append(summary)
-
-        comparison = self._engine.compare_approaches(summaries)
-        breakdowns = {}
-        for dimension in ("category", "difficulty", "issue_quality", "scope"):
-            group_value = lambda record: getattr(record, dimension) or "unspecified"
-            values = sorted({
-                group_value(record)
-                for approach_records in records.values()
-                for record in approach_records
-            })
-            breakdowns[dimension] = {
-                value: {
-                    approach_name: self._engine.summarize(
-                        LocalizationApproach(approach_name),
-                        [
-                            record
-                            for record in records[approach_name]
-                            if group_value(record) == value
-                        ],
-                    ).model_dump(exclude={"records"})
-                    for approach_name in approaches
-                }
-                for value in values
-            }
-        evaluated_bug_ids = {
-            record.bug_id
-            for approach_records in records.values()
-            for record in approach_records
-        }
-
-        return {
-            "experiment_id": experiment_id,
-            "status": "completed",
-            "total_bugs": len(dataset),
-            "evaluated_bugs": len(evaluated_bug_ids),
-            "approaches_run": approaches,
-            "comparison": comparison,
-            "summaries": [s.model_dump() for s in summaries],
-            "breakdowns": breakdowns,
-        }
-
-    def _run_approach(
-        self,
-        approach_name: str,
-        bug: BugEntry,
-        functions,
-        local_path: str,
-        commit_hash: str,
-    ) -> Optional[LocalizationResult]:
-        try:
-            if approach_name == "keyword":
-                return self._keyword.localize(
-                    issue_id=bug.bug_id,
-                    issue_text=bug.issue_description,
-                    functions=functions,
-                    repo_url=bug.repo_url,
-                    commit_hash=commit_hash,
-                    top_k=self.top_k,
-                )
-            elif approach_name == "structural":
-                return self._structural.localize(
-                    issue_id=bug.bug_id,
-                    issue_text=bug.issue_description,
-                    functions=functions,
-                    repo_url=bug.repo_url,
-                    commit_hash=commit_hash,
-                    top_k=self.top_k,
-                )
-            elif approach_name == "llm_only":
-                return self._llm_only.localize(
-                    issue_id=bug.bug_id,
-                    issue_text=bug.issue_description,
-                    functions=functions,
-                    repo_url=bug.repo_url,
-                    commit_hash=commit_hash,
-                    top_k=self.top_k,
-                )
-            elif approach_name == "rag_llm":
-                if bug.repo_url not in self._rag_localizers:
-                    vector_store = CodeVectorStore(model_name=settings.embedding_model)
-                    vector_store.build(functions)
-                    self._rag_localizers[bug.repo_url] = RAGLLMLocalizer(
-                        vector_store=vector_store
+                preparation_error = str(exc)
+            for approach in approaches:
+                call_start = time.perf_counter()
+                try:
+                    if preparation_error:
+                        raise ValueError(preparation_error)
+                    if approach == "rag_llm" and key not in rag:
+                        store = CodeVectorStore()
+                        index_start = time.perf_counter()
+                        store.build(functions)
+                        rag[key] = RAGLLMLocalizer(store)
+                        index_builds.append({
+                            "repository": bug.repo_url or bug.repo_path, "commit_hash": commit or None,
+                            "embedding_model": store.actual_model_used, "backend": store.backend_used,
+                            "latency_ms": (time.perf_counter() - index_start) * 1000, "chunks": store.size,
+                            "cache": store.cache_stats,
+                        })
+                    loc, resources = run_with_resources(self._run_approach, approach, bug, functions, commit, rag.get(key))
+                    loc.resource_usage = resources
+                except Exception as exc:
+                    loc = LocalizationResult(
+                        approach=LocalizationApproach(approach), issue_id=bug.bug_id,
+                        repository=bug.repo_url or bug.repo_path, commit_hash=commit,
+                        status="PREPARATION_ERROR" if preparation_error else "API_ERROR",
+                        error=str(exc), latency_ms=(time.perf_counter() - call_start) * 1000,
                     )
-                return self._rag_localizers[bug.repo_url].localize(
-                    issue_id=bug.bug_id,
-                    issue_text=bug.issue_description,
-                    functions=functions,
-                    repo_url=bug.repo_url,
-                    commit_hash=commit_hash,
-                    top_k=self.top_k,
+                predictions = [p.model_copy(update={"rank": i}) for i, p in enumerate(
+                    (p for p in loc.predictions if not p.is_test_file), 1)][:self.top_k]
+                loc.predictions = predictions
+                record = self._engine.evaluate_single(
+                    bug_id=bug.bug_id, approach=loc.approach, predictions=predictions,
+                    ground_truth_file=bug.ground_truth_file, ground_truth_function=bug.ground_truth_function,
+                    category=bug.category, difficulty=bug.difficulty, issue_quality=bug.issue_quality,
+                    scope=bug.scope, issue_type=bug.issue_type,
+                    retrieved_chunks=loc.retrieved_chunk_details[:self.top_k] if "vector_retrieval" in loc.pipeline_stages else None,
+                    rejected_prediction_count=len(loc.rejected_predictions), latency_ms=loc.latency_ms,
+                    token_count=(loc.token_usage or {}).get("total_tokens"),
+                    cpu_avg_percent=(loc.resource_usage or {}).get("cpu_avg_percent"),
+                    memory_peak_mb=(loc.resource_usage or {}).get("memory_rss_mb_peak"),
                 )
-            else:
-                logger.warning("Unknown approach: %s", approach_name)
-                return None
-        except Exception as exc:
-            logger.error("Approach %s failed for bug %s: %s", approach_name, bug.bug_id, exc)
-            return None
+                records[approach].append(record)
+                runs.append(loc.model_dump(mode="json"))
+                if not record.top1_correct:
+                    failures.append({
+                        "bug_id": bug.bug_id, "approach": approach, "issue": bug.issue_description,
+                        "expected_file": bug.ground_truth_file, "expected_function": bug.ground_truth_function,
+                        "predictions": [p.model_dump(mode="json") for p in predictions],
+                        "type": loc.status if loc.status != "SUCCESS" else (
+                            "retrieval_miss" if record.retrieval_hit is False else "ranking_miss"),
+                        "error": loc.error, "top5_correct": record.top5_correct, "retrieval_hit": record.retrieval_hit,
+                    })
+        summaries = [self._engine.summarize(LocalizationApproach(a), records[a]) for a in approaches]
+        successful = sum(r["status"] == "SUCCESS" for r in runs)
+        interpretation = [f"{len(failures)} bug/approach pairs missed the correct top-1 location, including execution failures."]
+        if "llm_only" in records and "rag_llm" in records:
+            pairs = list(zip(records["llm_only"], records["rag_llm"]))
+            wins = sum(r.top1_correct and not l.top1_correct for l, r in pairs)
+            losses = sum(l.top1_correct and not r.top1_correct for l, r in pairs)
+            interpretation.append(f"Paired RAG vs LLM-only: {wins} RAG wins, {losses} LLM-only wins, {len(pairs)-wins-losses} ties.")
+        interpretation.append("A small synthetic dataset or failed model calls cannot establish general superiority; inspect failures and repeat on independent bugs.")
+        return {
+            "experiment_id": str(uuid.uuid4()), "timestamp": datetime.now(timezone.utc).isoformat(),
+            "status": "failed" if successful == 0 else "partial" if successful < len(runs) else "completed",
+            "total_bugs": len(dataset), "evaluated_bugs": len(dataset), "approaches_run": approaches,
+            "configuration": configuration, "repositories": repository_info,
+            "summaries": [s.model_dump(mode="json") for s in summaries],
+            "comparison": self._engine.compare_approaches(summaries),
+            "breakdowns": {d: {
+                v: {a: self._engine.summarize(LocalizationApproach(a), [
+                    r for r in records[a] if (getattr(r, d) or "unspecified") == v
+                ]).model_dump(mode="json", exclude={"records"}) for a in approaches}
+                for v in sorted({getattr(b, d) or "unspecified" for b in dataset})
+            } for d in ("category", "difficulty", "issue_quality", "scope")},
+            "runs": runs, "failures": failures, "successful_runs": successful, "total_runs": len(runs),
+            "duration_seconds": time.perf_counter() - started, "index_builds": index_builds,
+            "interpretation": interpretation,
+        }
+
+    def _run_approach(self, approach, bug, functions, commit, rag):
+        classes = {"keyword": KeywordSearchLocalizer, "structural": StructuralAnalysisLocalizer,
+                   "llm_only": LLMOnlyLocalizer}
+        localizer = rag if approach == "rag_llm" else classes[approach]()
+        from core.evidence import failure_evidence, issue_context
+        context = issue_context(bug.issue_description, failure_evidence(bug.failure_logs, functions), {})
+        return localizer.localize(
+            issue_id=bug.bug_id, issue_text=context, functions=functions,
+            repo_url=bug.repo_url or bug.repo_path, commit_hash=commit, top_k=self.top_k,
+        )

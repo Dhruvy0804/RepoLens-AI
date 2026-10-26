@@ -1,0 +1,119 @@
+{
+  "status": "VERIFIED",
+  "reproduction_test_before": "FAILED",
+  "reproduction_test_after": "PASSED",
+  "tests_before": [
+    {
+      "name": "tests/test_discount.py::TestCalculateDiscount::test_20_percent_discount_on_1000",
+      "status": "FAILED",
+      "output": null
+    },
+    {
+      "name": "tests/test_discount.py::TestCalculateDiscount::test_10_percent_discount",
+      "status": "FAILED",
+      "output": null
+    },
+    {
+      "name": "tests/test_discount.py::TestCalculateDiscount::test_50_percent_discount",
+      "status": "PASSED",
+      "output": null
+    },
+    {
+      "name": "tests/test_discount.py::TestCalculateDiscount::test_zero_discount",
+      "status": "FAILED",
+      "output": null
+    },
+    {
+      "name": "tests/test_discount.py::TestCalculateDiscount::test_result_is_less_than_original",
+      "status": "PASSED",
+      "output": null
+    },
+    {
+      "name": "tests/test_discount.py::TestCheckoutTotal::test_checkout_with_20_percent_discount",
+      "status": "FAILED",
+      "output": null
+    },
+    {
+      "name": "tests/test_discount.py::TestCheckoutTotal::test_checkout_no_discount",
+      "status": "PASSED",
+      "output": null
+    },
+    {
+      "name": "tests/test_discount.py::TestCheckoutTotal::test_checkout_multiple_items_with_discount",
+      "status": "FAILED",
+      "output": null
+    }
+  ],
+  "tests_after": [
+    {
+      "name": "tests/test_discount.py::TestCalculateDiscount::test_20_percent_discount_on_1000",
+      "status": "PASSED",
+      "output": null
+    },
+    {
+      "name": "tests/test_discount.py::TestCalculateDiscount::test_10_percent_discount",
+      "status": "PASSED",
+      "output": null
+    },
+    {
+      "name": "tests/test_discount.py::TestCalculateDiscount::test_50_percent_discount",
+      "status": "PASSED",
+      "output": null
+    },
+    {
+      "name": "tests/test_discount.py::TestCalculateDiscount::test_zero_discount",
+      "status": "PASSED",
+      "output": null
+    },
+    {
+      "name": "tests/test_discount.py::TestCalculateDiscount::test_result_is_less_than_original",
+      "status": "PASSED",
+      "output": null
+    },
+    {
+      "name": "tests/test_discount.py::TestCheckoutTotal::test_checkout_with_20_percent_discount",
+      "status": "PASSED",
+      "output": null
+    },
+    {
+      "name": "tests/test_discount.py::TestCheckoutTotal::test_checkout_no_discount",
+      "status": "PASSED",
+      "output": null
+    },
+    {
+      "name": "tests/test_discount.py::TestCheckoutTotal::test_checkout_multiple_items_with_discount",
+      "status": "PASSED",
+      "output": null
+    }
+  ],
+  "passed_before": 3,
+  "failed_before": 5,
+  "passed_after": 8,
+  "failed_after": 0,
+  "notes": "Tests ran on a temporary copy using bug-localizer-verification:smoke.",
+  "docker_used": true,
+  "regression_reproduced": true,
+  "regression_fixed": true,
+  "regressions_detected": false,
+  "commands": {
+    "suite_before": "python -m pytest -v --tb=short",
+    "suite_after": "python -m pytest -v --tb=short",
+    "regression_before": "python -m pytest -v --tb=short test_buglocalizer_smoke.py",
+    "regression_after": "python -m pytest -v --tb=short test_buglocalizer_smoke.py"
+  },
+  "exit_codes": {
+    "suite_before": 1,
+    "regression_before": 1,
+    "regression_after": 0,
+    "suite_after": 0
+  },
+  "outputs": {
+    "suite_before": "============================= test session starts ==============================\nplatform linux -- Python 3.11.17, pytest-8.3.3, pluggy-1.7.0 -- /usr/local/bin/python\ncachedir: .pytest_cache\nrootdir: /repo\ncollecting ... collected 8 items\n\ntests/test_discount.py::TestCalculateDiscount::test_20_percent_discount_on_1000 FAILED [ 12%]\ntests/test_discount.py::TestCalculateDiscount::test_10_percent_discount FAILED [ 25%]\ntests/test_discount.py::TestCalculateDiscount::test_50_percent_discount PASSED [ 37%]\ntests/test_discount.py::TestCalculateDiscount::test_zero_discount FAILED [ 50%]\ntests/test_discount.py::TestCalculateDiscount::test_result_is_less_than_original PASSED [ 62%]\ntests/test_discount.py::TestCheckoutTotal::test_checkout_with_20_percent_discount FAILED [ 75%]\ntests/test_discount.py::TestCheckoutTotal::test_checkout_no_discount PASSED [ 87%]\ntests/test_discount.py::TestCheckoutTotal::test_checkout_multiple_items_with_discount FAILED [100%]\n\n=================================== FAILURES ===================================\n____________ TestCalculateDiscount.test_20_percent_discount_on_1000 ____________\ntests/test_discount.py:19: in test_20_percent_discount_on_1000\n    assert result == 800.0, f\"Expected 800.0, got {result}\"\nE   AssertionError: Expected 800.0, got 200.0\nE   assert 200.0 == 800.0\n________________ TestCalculateDiscount.test_10_percent_discount ________________\ntests/test_discount.py:23: in test_10_percent_discount\n    assert result == 450.0, f\"Expected 450.0, got {result}\"\nE   AssertionError: Expected 450.0, got 50.0\nE   assert 50.0 == 450.0\n___________________ TestCalculateDiscount.test_zero_discount ___________________\ntests/test_discount.py:31: in test_zero_discount\n    assert result == 1000.0, f\"Expected 1000.0, got {result}\"\nE   AssertionError: Expected 1000.0, got 0.0\nE   assert 0.0 == 1000.0\n___________ TestCheckoutTotal.test_checkout_with_20_percent_discount ___________\ntests/test_discount.py:44: in test_checkout_with_20_percent_discount\n    assert total == 800.0, f\"Expected 800.0, got {total}\"\nE   AssertionError: Expected 800.0, got 200.0\nE   assert 200.0 == 800.0\n_________ TestCheckoutTotal.test_checkout_multiple_items_with_discount _________\ntests/test_discount.py:57: in test_checkout_multiple_items_with_discount\n    assert total == 900.0, f\"Expected 900.0, got {total}\"\nE   AssertionError: Expected 900.0, got 100.0\nE   assert 100.0 == 900.0\n=========================== short test summary info ============================\nFAILED tests/test_discount.py::TestCalculateDiscount::test_20_percent_discount_on_1000\nFAILED tests/test_discount.py::TestCalculateDiscount::test_10_percent_discount\nFAILED tests/test_discount.py::TestCalculateDiscount::test_zero_discount - As...\nFAILED tests/test_discount.py::TestCheckoutTotal::test_checkout_with_20_percent_discount\nFAILED tests/test_discount.py::TestCheckoutTotal::test_checkout_multiple_items_with_discount\n========================= 5 failed, 3 passed in 0.44s ==========================\n\n",
+    "regression_before": "============================= test session starts ==============================\nplatform linux -- Python 3.11.17, pytest-8.3.3, pluggy-1.7.0 -- /usr/local/bin/python\ncachedir: .pytest_cache\nrootdir: /repo\ncollecting ... collected 1 item\n\ntest_buglocalizer_smoke.py::test_calculate_discount FAILED               [100%]\n\n=================================== FAILURES ===================================\n___________________________ test_calculate_discount ____________________________\ntest_buglocalizer_smoke.py:9: in test_calculate_discount\n    assert actual_final_price == expected_final_price, \"The final price was not calculated correctly\"\nE   AssertionError: The final price was not calculated correctly\nE   assert 200.0 == 800\n=========================== short test summary info ============================\nFAILED test_buglocalizer_smoke.py::test_calculate_discount - AssertionError: ...\n============================== 1 failed in 0.20s ===============================\n\n",
+    "regression_after": "============================= test session starts ==============================\nplatform linux -- Python 3.11.17, pytest-8.3.3, pluggy-1.7.0 -- /usr/local/bin/python\ncachedir: .pytest_cache\nrootdir: /repo\ncollecting ... collected 1 item\n\ntest_buglocalizer_smoke.py::test_calculate_discount PASSED               [100%]\n\n============================== 1 passed in 0.19s ===============================\n\n",
+    "suite_after": "============================= test session starts ==============================\nplatform linux -- Python 3.11.17, pytest-8.3.3, pluggy-1.7.0 -- /usr/local/bin/python\ncachedir: .pytest_cache\nrootdir: /repo\ncollecting ... collected 8 items\n\ntests/test_discount.py::TestCalculateDiscount::test_20_percent_discount_on_1000 PASSED [ 12%]\ntests/test_discount.py::TestCalculateDiscount::test_10_percent_discount PASSED [ 25%]\ntests/test_discount.py::TestCalculateDiscount::test_50_percent_discount PASSED [ 37%]\ntests/test_discount.py::TestCalculateDiscount::test_zero_discount PASSED [ 50%]\ntests/test_discount.py::TestCalculateDiscount::test_result_is_less_than_original PASSED [ 62%]\ntests/test_discount.py::TestCheckoutTotal::test_checkout_with_20_percent_discount PASSED [ 75%]\ntests/test_discount.py::TestCheckoutTotal::test_checkout_no_discount PASSED [ 87%]\ntests/test_discount.py::TestCheckoutTotal::test_checkout_multiple_items_with_discount PASSED [100%]\n\n============================== 8 passed in 0.29s ===============================\n\n"
+  },
+  "patch_source": "Known fixture correction; test was generated by the local model.",
+  "host_source_unchanged": true,
+  "image_id": "sha256:07e538e3784be7d1db914f8e914f8233be73b9013d366484d5ff8d2c104763a0"
+}

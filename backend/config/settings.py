@@ -13,12 +13,39 @@ class Settings(BaseSettings):
     llm_provider: str = Field(default="openai", env="LLM_PROVIDER")
     llm_model: str = Field(default="gpt-4o", env="LLM_MODEL")
     llm_api_key: str = Field(default="", env="LLM_API_KEY")
+    ollama_base_url: str = "http://localhost:11434"
+    llm_base_url: str | None = None
+    llm_timeout_seconds: float = Field(default=180, gt=0)
+    llm_max_tokens: int = Field(default=800, ge=128)
+    context_max_chars: int = Field(default=6000, ge=1000)
+    code_sample_max_functions: int = Field(default=20, ge=1)
+    code_sample_function_chars: int = Field(default=600, ge=100)
+    rag_chunk_chars: int = Field(default=700, ge=100)
+    rag_context_chunks: int = Field(default=4, ge=1)
+    dependency_chunks: int = Field(default=3, ge=0)
+    embedding_fallback_model: str = "all-MiniLM-L6-v2"
+    embedding_batch_size: int = Field(default=16, ge=1)
+    default_dataset_path: str = ""
+    default_repo_url: str = ""
+    cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
+    docker_image: str = ""
+    github_api_url: str = "https://api.github.com"
+    github_token: str = ""
+    ci_api_token: str = ""
+    failure_log_max_chars: int = Field(default=50000, ge=1000)
+    change_context_max_chars: int = Field(default=6000, ge=500)
+    index_cache_dir: str = "./index_cache"
+    enable_index_cache: bool = True
+    embedding_revision: str = ""
+    regression_max_tokens: int = Field(default=1600, ge=128)
+    docker_memory: str = "512m"
+    docker_cpus: float = Field(default=1.0, gt=0)
 
     # Embedding
     embedding_model: str = Field(default="all-MiniLM-L6-v2", env="EMBEDDING_MODEL")
 
     # RAG
-    rag_top_k: int = Field(default=5, env="RAG_TOP_K")
+    rag_top_k: int = Field(default=5, ge=1, le=20)
 
     # Storage
     database_url: str = Field(default="sqlite:///./buglocalizer.db", env="DATABASE_URL")
@@ -35,11 +62,8 @@ class Settings(BaseSettings):
     clone_timeout_seconds: int = Field(default=120, env="CLONE_TIMEOUT_SECONDS")
 
     # Docker verification
-    enable_docker_verification: bool = Field(default=True, env="ENABLE_DOCKER_VERIFICATION")
+    enable_docker_verification: bool = Field(default=False, env="ENABLE_DOCKER_VERIFICATION")
     docker_timeout_seconds: int = Field(default=120, env="DOCKER_TIMEOUT_SECONDS")
-
-    # Prompt version (for reproducibility tracking)
-    prompt_version: str = "v1.0.0"
 
     class Config:
         env_file = ".env"

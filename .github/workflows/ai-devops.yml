@@ -1,0 +1,55 @@
+name: AI DevOps diagnostics
+
+on:
+  workflow_run:
+    workflows: ["*"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      repo_url:
+        description: Public GitHub repository or pull-request URL
+        required: true
+        type: string
+      issue:
+        description: Observed failure
+        required: true
+        type: string
+      commit_sha:
+        description: Optional full commit SHA
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  diagnose:
+    if: >-
+      vars.BUG_LOCALIZER_API_URL != '' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.conclusion == 'failure' &&
+        github.event.workflow_run.name != 'AI DevOps diagnostics'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Read trusted integration client
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - name: Diagnose failure
+        env:
+          BUG_LOCALIZER_API_URL: ${{ vars.BUG_LOCALIZER_API_URL }}
+          BUG_LOCALIZER_API_TOKEN: ${{ secrets.BUG_LOCALIZER_API_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          INPUT_REPO_URL: ${{ inputs.repo_url }}
+          INPUT_ISSUE: ${{ inputs.issue }}
+          INPUT_COMMIT_SHA: ${{ inputs.commit_sha }}
+        run: python .github/scripts/diagnose.py
+      - name: Save diagnostic report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ai-devops-diagnostics
+          path: ai-devops-report/
+          if-no-files-found: warn

@@ -5,8 +5,8 @@ interface Props { fix: ProposedFix }
 
 const Section = ({ label, text, warn = false }: { label: string; text: string; warn?: boolean }) => (
   <div>
-    <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">{label}</div>
-    <p className={`text-sm leading-relaxed ${warn ? 'text-yellow-300/90' : 'text-gray-200'}`}>
+    <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">{label}</div>
+    <p className={`text-sm leading-relaxed ${warn ? 'text-amber-700/90' : 'text-slate-800'}`}>
       {text || '—'}
     </p>
   </div>

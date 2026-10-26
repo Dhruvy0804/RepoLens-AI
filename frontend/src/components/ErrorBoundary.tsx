@@ -25,14 +25,14 @@ export default class ErrorBoundary extends Component<Props, State> {
   render() {
     if (this.state.error) {
       return (
-        <div className="card border border-red-900/40 bg-red-950/10">
+        <div className="card border border-rose-200/40 bg-rose-50/10">
           <div className="flex items-start gap-2">
-            <AlertCircle size={14} className="text-red-400 mt-0.5 shrink-0" />
+            <AlertCircle size={14} className="text-rose-700 mt-0.5 shrink-0" />
             <div>
-              <div className="text-sm font-medium text-red-300 mb-1">
+              <div className="text-sm font-medium text-rose-700 mb-1">
                 {this.props.label ?? 'Panel'} failed to render
               </div>
-              <p className="text-xs text-red-400 font-mono">
+              <p className="text-xs text-rose-700 font-mono">
                 {this.state.error.message}
               </p>
             </div>

@@ -5,6 +5,8 @@ Supports: openai, anthropic, ollama (via OpenAI-compatible API).
 from __future__ import annotations
 import json
 import logging
+import time
+from core.telemetry import record_llm_call
 from typing import Any, Optional
 
 from config.settings import settings
@@ -27,14 +29,16 @@ class LLMClient:
     def _build_client(self) -> Any:
         if self.provider == "openai":
             from openai import OpenAI
-            return OpenAI(api_key=settings.llm_api_key)
+            return OpenAI(api_key=settings.llm_api_key, base_url=settings.llm_base_url, timeout=settings.llm_timeout_seconds, max_retries=0)
         elif self.provider == "anthropic":
             from anthropic import Anthropic
-            return Anthropic(api_key=settings.llm_api_key)
+            return Anthropic(api_key=settings.llm_api_key, base_url=settings.llm_base_url, timeout=settings.llm_timeout_seconds, max_retries=0)
         elif self.provider == "ollama":
             from openai import OpenAI
             return OpenAI(
-                base_url="http://localhost:11434/v1",
+                base_url=settings.llm_base_url or settings.ollama_base_url.rstrip("/") + "/v1",
+                timeout=settings.llm_timeout_seconds,
+                max_retries=0,
                 api_key="ollama",
             )
         else:
@@ -63,6 +67,7 @@ class LLMClient:
         Call the LLM and return (response_text, usage_dict).
         usage_dict contains prompt_tokens, completion_tokens, total_tokens.
         """
+        call_start = time.perf_counter()
         try:
             if self.provider in ("openai", "ollama"):
                 response = self._client.chat.completions.create(
@@ -85,6 +90,7 @@ class LLMClient:
                         "completion_tokens": response.usage.completion_tokens,
                         "total_tokens": response.usage.total_tokens,
                     }
+                record_llm_call(self.provider, self.model, (time.perf_counter() - call_start) * 1000, usage)
                 return text, usage
 
             elif self.provider == "anthropic":
@@ -101,9 +107,11 @@ class LLMClient:
                     "completion_tokens": response.usage.output_tokens,
                     "total_tokens": response.usage.input_tokens + response.usage.output_tokens,
                 }
+                record_llm_call(self.provider, self.model, (time.perf_counter() - call_start) * 1000, usage)
                 return text, usage
 
         except Exception as exc:
+            record_llm_call(self.provider, self.model, (time.perf_counter() - call_start) * 1000, error=str(exc))
             logger.error("LLM call failed: %s", exc)
             raise
 

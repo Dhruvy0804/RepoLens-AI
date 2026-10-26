@@ -15,35 +15,35 @@ export default function RootCauseCard({ result }: Props) {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         {/* Root cause */}
         <div>
-          <div className="text-xs text-gray-500 uppercase tracking-wider mb-2">Root Cause</div>
-          <div className="bg-red-950/30 border border-red-900/40 rounded-lg p-3 space-y-1.5">
-            <div className="font-mono text-sm text-blue-400">{rc.file}</div>
-            <div className="font-mono text-sm text-yellow-300">{rc.function}()</div>
-            <div className="text-xs text-gray-500">Lines {rc.line_start}–{rc.line_end}</div>
-            <p className="text-xs text-gray-300 leading-relaxed pt-1">{rc.explanation}</p>
+          <div className="text-xs text-slate-500 uppercase tracking-wider mb-2">Root Cause</div>
+          <div className="bg-rose-50/30 border border-rose-200/40 rounded-lg p-3 space-y-1.5">
+            <div className="font-mono text-sm text-blue-700">{rc.file}</div>
+            <div className="font-mono text-sm text-amber-700">{rc.function}()</div>
+            <div className="text-xs text-slate-500">Lines {rc.line_start}–{rc.line_end}</div>
+            <p className="text-xs text-slate-700 leading-relaxed pt-1">{rc.explanation}</p>
           </div>
         </div>
 
         {/* Affected components */}
         <div>
-          <div className="text-xs text-gray-500 uppercase tracking-wider mb-2">
+          <div className="text-xs text-slate-500 uppercase tracking-wider mb-2">
             Affected Components
           </div>
           {affected.length === 0 ? (
-            <p className="text-gray-600 text-sm">None identified.</p>
+            <p className="text-slate-500 text-sm">None identified.</p>
           ) : (
             <div className="space-y-2">
               {affected.map((ac, i) => (
                 <div
                   key={i}
-                  className="bg-yellow-950/20 border border-yellow-900/30 rounded-lg p-3 space-y-1"
+                  className="bg-amber-50/20 border border-amber-200/30 rounded-lg p-3 space-y-1"
                 >
                   <div className="flex items-center gap-1.5">
                     <ArrowRight size={12} className="text-yellow-600" />
-                    <span className="font-mono text-xs text-blue-400">{ac.file}</span>
-                    <span className="font-mono text-xs text-yellow-300">{ac.function}()</span>
+                    <span className="font-mono text-xs text-blue-700">{ac.file}</span>
+                    <span className="font-mono text-xs text-amber-700">{ac.function}()</span>
                   </div>
-                  <p className="text-xs text-gray-400 pl-4">{ac.how_affected}</p>
+                  <p className="text-xs text-slate-500 pl-4">{ac.how_affected}</p>
                 </div>
               ))}
             </div>

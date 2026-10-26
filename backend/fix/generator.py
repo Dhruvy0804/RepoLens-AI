@@ -10,6 +10,8 @@ Performance notes (codellama:7b):
 - Returns None gracefully if LLM produces unusable output
 """
 from __future__ import annotations
+import ast
+import textwrap
 import difflib
 import json
 import logging
@@ -23,12 +25,13 @@ from core.models import (
     ProposedFix,
 )
 from localization.llm_client import get_llm_client
+from config.settings import settings
 from localization.prompts import FIX_SYSTEM, FIX_USER
 
 logger = logging.getLogger(__name__)
 
-MAX_SOURCE_CHARS = 600
-MAX_TOKENS       = 500   # keeps codellama:7b response time under ~35s
+MAX_SOURCE_CHARS = settings.context_max_chars
+MAX_TOKENS       = settings.llm_max_tokens   # keeps codellama:7b response time under ~35s
 
 
 def _generate_diff(current: str, proposed: str, file_path: str, function_name: str) -> str:
@@ -38,7 +41,7 @@ def _generate_diff(current: str, proposed: str, file_path: str, function_name: s
         current_lines, proposed_lines,
         fromfile=f"a/{file_path} [current]",
         tofile=f"b/{file_path} [proposed]",
-        lineterm="",
+        lineterm="\n",
     )
     return "".join(diff)
 
@@ -124,6 +127,12 @@ class FixGenerator:
             return None
 
         proposed_code = raw.get("proposed_code", "").strip()
+        if top_prediction.file.endswith(".py") and proposed_code:
+            try:
+                ast.parse(textwrap.dedent(proposed_code))
+            except SyntaxError:
+                logger.warning("Proposed Python code has invalid syntax.")
+                return None
         if not proposed_code:
             logger.warning("LLM returned empty proposed_code.")
             return None

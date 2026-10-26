@@ -35,16 +35,12 @@ def _normalize_path(path: str) -> str:
 def _paths_match(path_a: str, path_b: str) -> bool:
     normalized_a = _normalize_path(path_a)
     normalized_b = _normalize_path(path_b)
-    return (
-        normalized_a == normalized_b
-        or normalized_a.endswith(f"/{normalized_b}")
-        or normalized_b.endswith(f"/{normalized_a}")
-    )
+    return normalized_a == normalized_b
 
 
 def _location_matches(pred: PredictedLocation, gt_file: str, gt_function: str) -> bool:
     """Check if a prediction matches ground truth at function level."""
-    return _paths_match(pred.file, gt_file) and pred.function == gt_function
+    return _paths_match(pred.file, gt_file) and gt_function in (pred.function, f"{pred.class_name}.{pred.function}" if pred.class_name else pred.function)
 
 
 def _file_matches(pred: PredictedLocation, gt_file: str) -> bool:
@@ -96,6 +92,7 @@ class EvaluationEngine:
         test_passed: Optional[bool] = None,
     ) -> EvaluationRecord:
         """Evaluate one approach's predictions for one bug."""
+        predictions = [p for p in predictions if not p.is_test_file]
         top1 = any(
             _location_matches(p, ground_truth_file, ground_truth_function)
             for p in predictions[:1]
@@ -206,7 +203,7 @@ class EvaluationEngine:
         )
         total_rejected = sum(r.rejected_prediction_count for r in records)
         total_candidates = prediction_count + total_rejected
-        hallucination_rate = total_rejected / total_candidates if total_candidates else None
+        hallucination_rate = (total_rejected / total_candidates if total_candidates else None) if approach in (LocalizationApproach.LLM_ONLY, LocalizationApproach.RAG_LLM) else None
 
         def average_available(values: List[Optional[float]]) -> Optional[float]:
             available = [value for value in values if value is not None]

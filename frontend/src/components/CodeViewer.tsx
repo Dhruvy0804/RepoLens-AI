@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
-import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism'
+import { oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism'
 import { FileCode, ChevronDown, ChevronRight } from 'lucide-react'
 
 interface CodeViewerProps {
@@ -28,28 +28,28 @@ export default function CodeViewer({
 
   const header = (
     <div
-      className={`flex items-center gap-2 px-3 py-2 bg-gray-800/60 border-b border-gray-700 rounded-t-lg ${collapsible ? 'cursor-pointer hover:bg-gray-800' : ''}`}
+      className={`flex items-center gap-2 px-3 py-2 bg-slate-50/60 border-b border-slate-200 rounded-t-lg ${collapsible ? 'cursor-pointer hover:bg-slate-50' : ''}`}
       onClick={() => collapsible && setExpanded(e => !e)}
     >
-      <FileCode size={14} className="text-blue-400 shrink-0" />
-      <span className="text-xs font-mono text-gray-300 flex-1">
+      <FileCode size={14} className="text-blue-700 shrink-0" />
+      <span className="text-xs font-mono text-slate-700 flex-1">
         {filePath || title || 'source'}
       </span>
       {collapsible && (
         expanded
-          ? <ChevronDown size={14} className="text-gray-500" />
-          : <ChevronRight size={14} className="text-gray-500" />
+          ? <ChevronDown size={14} className="text-slate-500" />
+          : <ChevronRight size={14} className="text-slate-500" />
       )}
     </div>
   )
 
   return (
-    <div className="rounded-lg overflow-hidden border border-gray-700 text-sm">
+    <div className="rounded-lg overflow-hidden border border-slate-200 text-sm">
       {header}
       {expanded && (
         <SyntaxHighlighter
           language={language}
-          style={oneDark}
+          style={oneLight}
           showLineNumbers
           startingLineNumber={startLine}
           wrapLines

@@ -52,7 +52,7 @@ def _bfs_neighbors(
     distances: Dict[str, int] = {}
     queue: deque[tuple[str, int]] = deque()
 
-    for sid in seed_ids:
+    for sid in sorted(seed_ids):
         distances[sid] = 0
         queue.append((sid, 0))
 
@@ -61,7 +61,7 @@ def _bfs_neighbors(
         if dist >= depth:
             continue
         neighbors = graph.get(node, set()) | reverse_graph.get(node, set())
-        for neighbor in neighbors:
+        for neighbor in sorted(neighbors):
             if neighbor not in distances:
                 distances[neighbor] = dist + 1
                 queue.append((neighbor, dist + 1))
@@ -98,7 +98,7 @@ class StructuralAnalysisLocalizer:
         commit_hash: str,
         top_k: int = 5,
     ) -> LocalizationResult:
-        start = time.time()
+        start = time.perf_counter()
 
         keywords = _extract_keywords(issue_text)
         logger.info("[Structural] Keywords: %s", keywords)
@@ -108,7 +108,7 @@ class StructuralAnalysisLocalizer:
         all_functions_map: Dict[str, FunctionUnit] = {u.chunk_id: u for u in functions}
 
         if not source_functions:
-            elapsed = (time.time() - start) * 1000
+            elapsed = (time.perf_counter() - start) * 1000
             return LocalizationResult(
                 approach=LocalizationApproach.STRUCTURAL,
                 issue_id=issue_id,
@@ -124,7 +124,7 @@ class StructuralAnalysisLocalizer:
         for unit in source_functions:
             score = _score_function(unit, keywords)
             scored.append((score, unit))
-        scored.sort(key=lambda x: x[0], reverse=True)
+        scored.sort(key=lambda x: (-x[0], x[-1].file_path, x[-1].start_line))
 
         max_score = scored[0][0] if scored else 0.0
 
@@ -137,7 +137,7 @@ class StructuralAnalysisLocalizer:
         logger.info("[Structural] %d seed nodes (source-only)", len(seed_ids))
 
         if not seed_ids:
-            elapsed = (time.time() - start) * 1000
+            elapsed = (time.perf_counter() - start) * 1000
             return LocalizationResult(
                 approach=LocalizationApproach.STRUCTURAL,
                 issue_id=issue_id,
@@ -174,8 +174,8 @@ class StructuralAnalysisLocalizer:
             else:
                 test_candidates.append((combined, dist, unit))
 
-        source_candidates.sort(key=lambda x: x[0], reverse=True)
-        test_candidates.sort(key=lambda x: x[0], reverse=True)
+        source_candidates.sort(key=lambda x: (-x[0], x[-1].file_path, x[-1].start_line))
+        test_candidates.sort(key=lambda x: (-x[0], x[-1].file_path, x[-1].start_line))
 
         predictions: List[PredictedLocation] = []
 
@@ -229,7 +229,7 @@ class StructuralAnalysisLocalizer:
                 candidate_type="supporting_evidence",
             ))
 
-        elapsed = (time.time() - start) * 1000
+        elapsed = (time.perf_counter() - start) * 1000
         logger.info(
             "[Structural] %d primary + %d supporting in %.1f ms",
             len([p for p in predictions if not p.is_test_file]),
@@ -247,4 +247,6 @@ class StructuralAnalysisLocalizer:
             predictions=predictions,
             latency_ms=elapsed,
             status=status,
+            num_source_predictions=sum(not p.is_test_file for p in predictions),
+            num_test_predictions=sum(p.is_test_file for p in predictions),
         )

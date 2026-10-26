@@ -26,7 +26,7 @@ import logging
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Callable
 
 from core.models import AnalysisResult, AnalysisStatus, LocalizationResult, PredictedLocation, RepoStats
 from core.ingestion import clone_repository, scan_source_files, _detect_language
@@ -43,6 +43,8 @@ from explanation import BugExplainer
 from fix import FixGenerator
 from verification import VerificationSandbox
 from config.settings import settings
+from core.context import clean_context
+from localization.resource_monitor import run_with_resources
 
 logger = logging.getLogger(__name__)
 
@@ -59,7 +61,7 @@ def _rank_primary_predictions(
             if prediction.is_test_file:
                 continue
             file_path = prediction.file.replace("\\", "/").strip("/").lower()
-            key = (file_path, prediction.function.lower())
+            key = (file_path, f"{prediction.class_name or ''}::{prediction.function}".lower())
             entry = candidates.setdefault(key, {
                 "prediction": prediction,
                 "score": 0.0,
@@ -140,199 +142,138 @@ class BugLocalizerPipeline:
         self._sandbox              = VerificationSandbox()
 
     def analyze(
-        self,
-        repo_url: str,
-        issue_text: str,
-        issue_id: Optional[str] = None,
-        run_verification: bool = True,
+        self, repo_url: str, issue_text: str, issue_id: Optional[str] = None,
+        run_verification: bool = True, top_k: Optional[int] = None,
+        on_progress: Optional[Callable] = None, failure_logs: str = "",
+        commit_sha: Optional[str] = None, base_commit_sha: Optional[str] = None,
+        pr_number: Optional[int] = None, generate_regression_test: bool = False,
+        test_command: Optional[str] = None,
+        docker_image: Optional[str] = None,
     ) -> AnalysisResult:
+        from core.evidence import failure_evidence, issue_context
+        from core.revisions import resolve_revision, inspect_changes
+        from core.telemetry import AnalysisTrace
+        from verification.regression import generate_regression_test as make_test
+
         analysis_id = str(uuid.uuid4())
-        issue_id    = issue_id or analysis_id[:8]
-        timestamp   = datetime.now(timezone.utc).isoformat()
-
-        logger.info("=== Starting analysis %s ===", analysis_id)
-        logger.info("Repository: %s", repo_url)
-        logger.info("Issue: %s", issue_text[:100])
-
+        issue_id = issue_id or analysis_id[:8]
+        top_k = top_k or settings.rag_top_k
         result = AnalysisResult(
-            analysis_id=analysis_id,
-            status=AnalysisStatus.RUNNING,
-            repo_url=repo_url,
-            commit_hash="",
-            detected_language="",
-            issue_description=issue_text,
-            timestamp=timestamp,
+            analysis_id=analysis_id, status=AnalysisStatus.RUNNING, repo_url=repo_url,
+            commit_hash="", detected_language="", issue_description=issue_text,
+            timestamp=datetime.now(timezone.utc).isoformat(),
         )
-
-        # ── 2A: Clone + parse ────────────────────────────────────────────
+        trace = AnalysisTrace(analysis_id, on_progress)
+        vector_store = None
+        approach_results = []
         try:
-            local_path, commit_hash = clone_repository(repo_url)
-            result.commit_hash = commit_hash
-        except ValueError as exc:
-            err_str = str(exc)
-            if "Repository not found" in err_str or "exit code(128)" in err_str:
-                err_str = (f"Repository not found: {repo_url}. "
-                           "Make sure the URL is correct and the repository is public.")
-            result.status = AnalysisStatus.FAILED
-            result.error  = err_str
-            return result
+            try:
+                revision = trace.run("revision", resolve_revision, repo_url, commit_sha, base_commit_sha, pr_number)
+                result.repo_url = revision["repo_url"]
+                selected = revision["requested_commit"]
+                if selected:
+                    local_path, commit_hash = trace.run("cloning", clone_repository, result.repo_url, selected)
+                else:
+                    local_path, commit_hash = trace.run("cloning", clone_repository, result.repo_url)
+                result.commit_hash = commit_hash
+                revision["head_commit"] = commit_hash
 
-        try:
-            repo_root    = Path(local_path)
-            language     = _detect_language(repo_root)
-            result.detected_language = language
-            source_files = scan_source_files(local_path, language)
-            if not source_files:
+                def parse():
+                    root = Path(local_path)
+                    language = _detect_language(root)
+                    files = scan_source_files(local_path, "mixed")
+                    originals = MultiFileParser(language).parse_repository(files, root)
+                    units = [clean_context(u) for u in originals if is_source_file(u.file_path)]
+                    if not units:
+                        raise ValueError("No supported production functions found. Supported: Python, JavaScript, TypeScript.")
+                    return language, files, originals, units
+
+                language, source_files, originals, functions = trace.run("parsing", parse)
+                result.detected_language = language
+                result.revision = trace.run("change_analysis", inspect_changes, local_path, revision, functions)
+                result.failure_evidence = failure_evidence(failure_logs, functions)
+                analysis_issue = issue_context(issue_text, result.failure_evidence, result.revision)
+            except Exception as exc:
                 result.status = AnalysisStatus.FAILED
-                result.error  = f"No source files found for language: {language}"
+                result.error = str(exc)
                 return result
-            parser    = MultiFileParser(language=language)
-            functions = parser.parse_repository(source_files, repo_root)
-            if not functions:
-                result.status = AnalysisStatus.FAILED
-                result.error  = "No functions could be parsed."
-                return result
-            logger.info("Parsed %d functions from %d files", len(functions), len(source_files))
-        except Exception as exc:
-            result.status = AnalysisStatus.FAILED
-            result.error  = f"Repository parsing failed: {exc}"
-            return result
 
-        # ── 2B-A: Keyword Search (no Ollama) ─────────────────────────────
-        try:
-            result.keyword_result = self._keyword_localizer.localize(
-                issue_id=issue_id, issue_text=issue_text, functions=functions,
-                repo_url=repo_url, commit_hash=commit_hash,
-                top_k=settings.rag_top_k,
-            )
-            logger.info("[Keyword] Done: %d predictions", len(result.keyword_result.predictions))
-        except Exception as exc:
-            logger.error("[Keyword] Failed: %s", exc)
+            for name, localizer in (("keyword", self._keyword_localizer), ("structural", self._structural_localizer)):
+                try:
+                    loc = trace.run(name, localizer.localize, issue_id=issue_id, issue_text=analysis_issue,
+                                    functions=functions, repo_url=result.repo_url, commit_hash=commit_hash, top_k=top_k)
+                except Exception as exc:
+                    from core.models import LocalizationApproach
+                    loc = LocalizationResult(approach=LocalizationApproach(name), issue_id=issue_id,
+                                             repository=result.repo_url, commit_hash=commit_hash,
+                                             status="API_ERROR", error=str(exc))
+                setattr(result, name + "_result", loc)
+                approach_results.append(loc)
 
-        # ── 2B-B: Structural Analysis (no Ollama) ────────────────────────
-        try:
-            result.structural_result = self._structural_localizer.localize(
-                issue_id=issue_id, issue_text=issue_text, functions=functions,
-                repo_url=repo_url, commit_hash=commit_hash,
-                top_k=settings.rag_top_k,
-            )
-            logger.info("[Structural] Done: %d predictions", len(result.structural_result.predictions))
-        except Exception as exc:
-            logger.error("[Structural] Failed: %s", exc)
-
-        # ── 2B-D (part 1): Build FAISS index BEFORE any LLM calls ───────
-        vector_store = CodeVectorStore(model_name=settings.embedding_model)
-        indexed_chunks = 0
-        try:
-            logger.info("[Embedding] Building FAISS index for %d functions...", len(functions))
-            vector_store.build(functions)
-            indexed_chunks = vector_store.size
-            logger.info("[Embedding] FAISS index ready: %d chunks", indexed_chunks)
-        except Exception as exc:
-            logger.error("[Embedding] Failed: %s", exc)
-
-        # ── Collect RepoStats (after index is built) ──────────────────────
-        try:
+            vector_store = CodeVectorStore(model_name=settings.embedding_model)
+            try:
+                trace.run("embedding", vector_store.build, functions)
+            except Exception as exc:
+                logger.error("Embedding failed: %s", exc)
             result.repo_stats = _build_repo_stats(
-                repo_url=repo_url,
-                commit_hash=commit_hash,
-                language=language,
-                source_files=source_files,
-                functions=functions,
-                indexed_chunks=indexed_chunks,
-                repo_root=repo_root,
+                result.repo_url, commit_hash, language, source_files, functions, vector_store.size, Path(local_path),
             )
-        except Exception as exc:
-            logger.warning("[RepoStats] Failed to collect: %s", exc)
+            for name, localizer in (("llm_only", self._llm_only_localizer),
+                                    ("rag_llm", RAGLLMLocalizer(vector_store))):
+                try:
+                    if name == "rag_llm" and vector_store.size == 0:
+                        raise ValueError("Semantic index is unavailable.")
+                    loc = trace.run(name, localizer.localize, issue_id=issue_id, issue_text=analysis_issue,
+                                    functions=functions, repo_url=result.repo_url, commit_hash=commit_hash, top_k=top_k)
+                except Exception as exc:
+                    from core.models import LocalizationApproach
+                    loc = LocalizationResult(approach=LocalizationApproach(name), issue_id=issue_id,
+                                             repository=result.repo_url, commit_hash=commit_hash,
+                                             status="API_ERROR", error=str(exc))
+                setattr(result, name + "_result", loc)
+                approach_results.append(loc)
 
-        # ── 2B-C: LLM Only (Ollama call 1) ──────────────────────────────
-        try:
-            logger.info("[LLM-Only] Starting...")
-            result.llm_only_result = self._llm_only_localizer.localize(
-                issue_id=issue_id, issue_text=issue_text, functions=functions,
-                repo_url=repo_url, commit_hash=commit_hash,
-                top_k=settings.rag_top_k,
-            )
-            logger.info(
-                "[LLM-Only] Done: %d predictions, status=%s",
-                len(result.llm_only_result.predictions),
-                result.llm_only_result.status,
-            )
-        except Exception as exc:
-            logger.error("[LLM-Only] Failed: %s", exc)
-
-        # ── 2B-D (part 2): RAG + LLM (Ollama call 2) ────────────────────
-        try:
-            if vector_store.size > 0:
-                logger.info("[RAG+LLM] Starting...")
-                rag_localizer = RAGLLMLocalizer(vector_store=vector_store)
-                result.rag_llm_result = rag_localizer.localize(
-                    issue_id=issue_id, issue_text=issue_text, functions=functions,
-                    repo_url=repo_url, commit_hash=commit_hash,
-                    top_k=settings.rag_top_k,
-                )
-                logger.info(
-                    "[RAG+LLM] Done: %d predictions, status=%s",
-                    len(result.rag_llm_result.predictions),
-                    result.rag_llm_result.status,
-                )
-            else:
-                logger.warning("[RAG+LLM] Skipped — vector store empty")
-        except Exception as exc:
-            logger.error("[RAG+LLM] Failed: %s", exc)
-
-        # ── Primary predictions: combine evidence across approaches ───────
-        primary = _rank_primary_predictions([
-            result.keyword_result,
-            result.structural_result,
-            result.llm_only_result,
-            result.rag_llm_result,
-        ])
-
-        if not primary:
+            result.primary_predictions = _rank_primary_predictions(approach_results)
+            if not result.primary_predictions:
+                result.status = AnalysisStatus.FAILED
+                result.error = "All localization approaches returned empty predictions."
+                return result
+            top = result.primary_predictions[0]
+            try:
+                result.bug_explanation = trace.run("explanation", self._explainer.explain,
+                                                  issue_text=analysis_issue, predictions=result.primary_predictions,
+                                                  functions=functions)
+            except Exception as exc:
+                logger.error("Explanation failed: %s", exc)
+            if generate_regression_test:
+                result.regression_test = trace.run("regression_test", make_test, analysis_issue, top,
+                                                   functions, local_path, analysis_id)
+            try:
+                result.proposed_fix = trace.run("fix", self._fix_generator.generate,
+                                               issue_text=analysis_issue, top_prediction=top,
+                                               explanation=result.bug_explanation, functions=functions)
+            except Exception as exc:
+                logger.error("Fix generation failed: %s", exc)
+            if result.proposed_fix:
+                original = next((u for u in originals if
+                                 u.file_path.replace("\\\\", "/") == top.file.replace("\\\\", "/")
+                                 and u.function_name == top.function and u.class_name == top.class_name), None)
+                if original:
+                    from fix.generator import _generate_diff
+                    result.proposed_fix.current_code = original.source_code
+                    result.proposed_fix.diff = _generate_diff(original.source_code, result.proposed_fix.proposed_code,
+                                                             top.file, top.function)
+                if run_verification:
+                    result.verification = trace.run("verification", self._sandbox.verify,
+                                                     repo_path=local_path, fix=result.proposed_fix,
+                                                     language="python" if top.file.endswith(".py") else "javascript",
+                                                     regression_test=result.regression_test,
+                                                     test_command=test_command, docker_image=docker_image)
             result.status = AnalysisStatus.COMPLETED
-            result.error  = "All localization approaches returned empty predictions."
             return result
-
-        result.primary_predictions = primary
-
-        # ── 2C: Explanation (Ollama call 3) ──────────────────────────────
-        try:
-            logger.info("[Explanation] Generating...")
-            result.bug_explanation = self._explainer.explain(
-                issue_text=issue_text,
-                predictions=result.primary_predictions,
-                functions=functions,
-            )
-            logger.info("[Explanation] Done")
         except Exception as exc:
-            logger.error("[Explanation] Failed: %s", exc)
-
-        # ── 2D: Fix Generation (Ollama call 4) ───────────────────────────
-        if result.primary_predictions:
-            try:
-                logger.info("[Fix] Generating...")
-                result.proposed_fix = self._fix_generator.generate(
-                    issue_text=issue_text,
-                    top_prediction=result.primary_predictions[0],
-                    explanation=result.bug_explanation,
-                    functions=functions,
-                )
-                logger.info("[Fix] Done")
-            except Exception as exc:
-                logger.error("[Fix] Failed: %s", exc)
-
-        # ── 2E: Verification (Docker, optional) ──────────────────────────
-        if run_verification and result.proposed_fix:
-            try:
-                result.verification = self._sandbox.verify(
-                    repo_path=local_path,
-                    fix=result.proposed_fix,
-                    language=language,
-                )
-            except Exception as exc:
-                logger.error("[Verification] Failed: %s", exc)
-
-        result.status = AnalysisStatus.COMPLETED
-        logger.info("=== Analysis %s completed ===", analysis_id)
-        return result
+            result.status = AnalysisStatus.FAILED
+            result.error = str(exc)
+            return result
+        finally:
+            result.telemetry = trace.finish(approach_results, getattr(vector_store, "cache_stats", None))

@@ -126,10 +126,10 @@ function deriveStepStates(
 
 function StepIcon({ state }: { state: StepState }) {
   switch (state) {
-    case 'completed':  return <CheckCircle2 size={14} className="text-green-400 shrink-0" />
-    case 'failed':     return <XCircle      size={14} className="text-red-400   shrink-0" />
-    case 'processing': return <Loader2      size={14} className="text-brand-400 animate-spin shrink-0" />
-    case 'waiting':    return <Clock        size={14} className="text-gray-600  shrink-0" />
+    case 'completed':  return <CheckCircle2 size={14} className="text-emerald-700 shrink-0" />
+    case 'failed':     return <XCircle      size={14} className="text-rose-700   shrink-0" />
+    case 'processing': return <Loader2      size={14} className="text-brand-700 animate-spin shrink-0" />
+    case 'waiting':    return <Clock        size={14} className="text-slate-500  shrink-0" />
   }
 }
 
@@ -140,31 +140,31 @@ function StepRow({
     <div className="flex flex-col items-center">
       <div className={clsx(
         'flex items-center gap-2 px-3 py-1.5 rounded-lg w-full text-xs transition-all duration-300',
-        state === 'completed'  && 'bg-green-900/20 border border-green-900/40',
-        state === 'failed'     && 'bg-red-900/20   border border-red-900/40',
-        state === 'processing' && 'bg-brand-900/30 border border-brand-800/60',
-        state === 'waiting'    && 'bg-gray-800/30  border border-gray-800/40 opacity-50',
+        state === 'completed'  && 'bg-emerald-50/20 border border-emerald-200/40',
+        state === 'failed'     && 'bg-rose-50/20   border border-rose-200/40',
+        state === 'processing' && 'bg-brand-50/30 border border-brand-200/60',
+        state === 'waiting'    && 'bg-slate-50/30  border border-slate-200/40 opacity-50',
       )}>
         <StepIcon state={state} />
         <div className="flex-1">
           <span className={clsx(
             'font-medium',
-            state === 'completed'  && 'text-green-300',
-            state === 'failed'     && 'text-red-300',
-            state === 'processing' && 'text-brand-300',
-            state === 'waiting'    && 'text-gray-500',
+            state === 'completed'  && 'text-emerald-700',
+            state === 'failed'     && 'text-rose-700',
+            state === 'processing' && 'text-brand-700',
+            state === 'waiting'    && 'text-slate-500',
           )}>
             {step.label}
           </span>
           {step.detail && (
-            <p className="text-gray-600 text-[10px] leading-tight mt-0.5">{step.detail}</p>
+            <p className="text-slate-500 text-[10px] leading-tight mt-0.5">{step.detail}</p>
           )}
         </div>
       </div>
       {!isLast && (
         <ArrowDown size={12} className={clsx(
           'my-0.5',
-          state === 'completed' ? 'text-green-700' : 'text-gray-700'
+          state === 'completed' ? 'text-green-700' : 'text-slate-500'
         )} />
       )}
     </div>
@@ -179,17 +179,17 @@ function FaissBox({ detail }: { detail: ApproachDetail | undefined }) {
     <div className={clsx(
       'border rounded-lg p-2 my-1 w-full text-xs',
       chunkCount > 0
-        ? 'border-green-800/50 bg-green-950/20'
-        : 'border-gray-700/50 bg-gray-800/20',
+        ? 'border-emerald-200/50 bg-emerald-50/20'
+        : 'border-slate-200/50 bg-slate-50/20',
     )}>
       <div className="flex items-center gap-1 mb-1">
-        <Database size={11} className="text-green-500 shrink-0" />
-        <span className="font-semibold text-green-400 text-[11px]">FAISS Vector Store</span>
+        <Database size={11} className="text-emerald-700 shrink-0" />
+        <span className="font-semibold text-emerald-700 text-[11px]">FAISS Vector Store</span>
       </div>
-      <div className="space-y-0.5 text-gray-400">
-        <div>Model: <span className="text-gray-300 font-mono text-[10px]">{model}</span></div>
-        <div>Chunks: <span className="text-green-300">{chunkCount > 0 ? chunkCount : '—'}</span></div>
-        <div className="text-gray-600 text-[10px]">Function-aware | File + line metadata</div>
+      <div className="space-y-0.5 text-slate-500">
+        <div>Model: <span className="text-slate-700 font-mono text-[10px]">{model}</span></div>
+        <div>Chunks: <span className="text-emerald-700">{chunkCount > 0 ? chunkCount : '—'}</span></div>
+        <div className="text-slate-500 text-[10px]">Function-aware | File + line metadata</div>
       </div>
     </div>
   )
@@ -203,16 +203,16 @@ function RetrievalDetails({ detail }: { detail: ApproachDetail | undefined }) {
   const model  = detail.embedding_model ?? '—'
 
   return (
-    <div className="mt-3 border border-gray-800 rounded-lg overflow-hidden">
+    <div className="mt-3 border border-slate-200 rounded-lg overflow-hidden">
       <button
         onClick={() => setOpen(v => !v)}
-        className="w-full flex items-center justify-between px-3 py-2 bg-gray-800/40 hover:bg-gray-800/60 transition-colors text-xs"
+        className="w-full flex items-center justify-between px-3 py-2 bg-slate-50/40 hover:bg-slate-50/60 transition-colors text-xs"
       >
-        <span className="flex items-center gap-1.5 text-green-400 font-medium">
+        <span className="flex items-center gap-1.5 text-emerald-700 font-medium">
           <Search size={11} />
           Retrieval Details
         </span>
-        <span className="flex items-center gap-1 text-gray-500">
+        <span className="flex items-center gap-1 text-slate-500">
           {chunks.length} chunks
           {open ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
         </span>
@@ -222,43 +222,43 @@ function RetrievalDetails({ detail }: { detail: ApproachDetail | undefined }) {
         <div className="p-3 space-y-3">
           {/* Config */}
           <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
-            <div className="text-gray-500">Embedding model</div>
-            <div className="font-mono text-gray-300 text-[10px] truncate">{model}</div>
-            <div className="text-gray-500">Vector store</div>
-            <div className="text-gray-300">FAISS IndexFlatIP</div>
-            <div className="text-gray-500">Chunks retrieved</div>
-            <div className="text-gray-300">{chunks.length || '—'}</div>
-            <div className="text-gray-500">Top-K</div>
-            <div className="text-gray-300">{chunks.length || '—'}</div>
+            <div className="text-slate-500">Embedding model</div>
+            <div className="font-mono text-slate-700 text-[10px] truncate">{model}</div>
+            <div className="text-slate-500">Vector store</div>
+            <div className="text-slate-700">FAISS IndexFlatIP</div>
+            <div className="text-slate-500">Chunks retrieved</div>
+            <div className="text-slate-700">{chunks.length || '—'}</div>
+            <div className="text-slate-500">Top-K</div>
+            <div className="text-slate-700">{chunks.length || '—'}</div>
           </div>
 
           {/* Retrieved chunks */}
           {chunks.length > 0 ? (
             <div className="space-y-2">
-              <div className="text-xs text-gray-500 uppercase tracking-wider">Retrieved Evidence</div>
+              <div className="text-xs text-slate-500 uppercase tracking-wider">Retrieved Evidence</div>
               {chunks.map((c, i) => (
-                <div key={c.chunk_id ?? i} className="bg-gray-800/50 rounded-lg p-2 text-xs">
+                <div key={c.chunk_id ?? i} className="bg-slate-50/50 rounded-lg p-2 text-xs">
                   <div className="flex items-center justify-between mb-1">
-                    <span className="text-gray-500">#{i + 1}</span>
+                    <span className="text-slate-500">#{i + 1}</span>
                     <span className={clsx(
                       'font-mono text-[10px] px-1.5 py-0.5 rounded',
-                      (c.similarity_score ?? 0) >= 0.7 ? 'bg-green-900/40 text-green-300' :
-                      (c.similarity_score ?? 0) >= 0.5 ? 'bg-yellow-900/40 text-yellow-300' :
-                                                          'bg-gray-700/40 text-gray-400'
+                      (c.similarity_score ?? 0) >= 0.7 ? 'bg-emerald-50/40 text-emerald-700' :
+                      (c.similarity_score ?? 0) >= 0.5 ? 'bg-amber-50/40 text-amber-700' :
+                                                          'bg-slate-100/40 text-slate-500'
                     )}>
                       sim: {(c.similarity_score ?? 0).toFixed(3)}
                     </span>
                   </div>
-                  <div className="font-mono text-blue-400 truncate">{c.file ?? '—'}</div>
-                  <div className="font-mono text-yellow-300">{c.function ?? '—'}()</div>
-                  <div className="text-gray-600">
+                  <div className="font-mono text-blue-700 truncate">{c.file ?? '—'}</div>
+                  <div className="font-mono text-amber-700">{c.function ?? '—'}()</div>
+                  <div className="text-slate-500">
                     Lines {c.line_start ?? '?'}–{c.line_end ?? '?'}
                   </div>
                 </div>
               ))}
             </div>
           ) : (
-            <p className="text-xs text-gray-600">No retrieved chunks available.</p>
+            <p className="text-xs text-slate-500">No retrieved chunks available.</p>
           )}
         </div>
       )}
@@ -279,16 +279,16 @@ function LLMDetails({ detail }: { detail: ApproachDetail | undefined }) {
     : '—'
 
   return (
-    <div className="mt-3 border border-gray-800 rounded-lg overflow-hidden">
+    <div className="mt-3 border border-slate-200 rounded-lg overflow-hidden">
       <button
         onClick={() => setOpen(v => !v)}
-        className="w-full flex items-center justify-between px-3 py-2 bg-gray-800/40 hover:bg-gray-800/60 transition-colors text-xs"
+        className="w-full flex items-center justify-between px-3 py-2 bg-slate-50/40 hover:bg-slate-50/60 transition-colors text-xs"
       >
-        <span className="flex items-center gap-1.5 text-yellow-400 font-medium">
+        <span className="flex items-center gap-1.5 text-amber-700 font-medium">
           <Zap size={11} />
           LLM Prediction Details
         </span>
-        <span className="flex items-center gap-1 text-gray-500">
+        <span className="flex items-center gap-1 text-slate-500">
           {preds.length} valid
           {open ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
         </span>
@@ -297,43 +297,43 @@ function LLMDetails({ detail }: { detail: ApproachDetail | undefined }) {
       {open && (
         <div className="p-3 space-y-3">
           <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
-            <div className="text-gray-500">Model</div>
-            <div className="font-mono text-gray-300 text-[10px] truncate">{model}</div>
-            <div className="text-gray-500">Context supplied</div>
-            <div className="text-gray-300">{ctx} (source files only)</div>
-            <div className="text-gray-500">Latency</div>
-            <div className="text-gray-300">{latency}</div>
+            <div className="text-slate-500">Model</div>
+            <div className="font-mono text-slate-700 text-[10px] truncate">{model}</div>
+            <div className="text-slate-500">Context supplied</div>
+            <div className="text-slate-700">{ctx} (source files only)</div>
+            <div className="text-slate-500">Latency</div>
+            <div className="text-slate-700">{latency}</div>
             {tokens && <>
-              <div className="text-gray-500">Tokens used</div>
-              <div className="text-gray-300">{tokens}</div>
+              <div className="text-slate-500">Tokens used</div>
+              <div className="text-slate-700">{tokens}</div>
             </>}
-            <div className="text-gray-500">Semantic retrieval</div>
-            <div className="text-red-400">No</div>
+            <div className="text-slate-500">Semantic retrieval</div>
+            <div className="text-rose-700">No</div>
           </div>
 
           {preds.length > 0 ? (
             <div className="space-y-2">
-              <div className="text-xs text-gray-500 uppercase tracking-wider">
+              <div className="text-xs text-slate-500 uppercase tracking-wider">
                 Valid Predictions ({detail.num_source_predictions ?? preds.length} source)
               </div>
               {preds.map((p, i) => (
-                <div key={`${p.file}-${i}`} className="bg-gray-800/50 rounded-lg p-2 text-xs">
+                <div key={`${p.file}-${i}`} className="bg-slate-50/50 rounded-lg p-2 text-xs">
                   <div className="flex items-center gap-2 mb-1">
-                    <span className="text-gray-500">#{i + 1}</span>
+                    <span className="text-slate-500">#{i + 1}</span>
                     <span className={clsx(
                       'text-[10px] px-1 rounded',
-                      p.evidence_strength === 'High'   ? 'bg-green-900/40 text-green-300'  :
-                      p.evidence_strength === 'Medium' ? 'bg-yellow-900/40 text-yellow-300' :
-                                                          'bg-gray-700/40 text-gray-400'
+                      p.evidence_strength === 'High'   ? 'bg-emerald-50/40 text-emerald-700'  :
+                      p.evidence_strength === 'Medium' ? 'bg-amber-50/40 text-amber-700' :
+                                                          'bg-slate-100/40 text-slate-500'
                     )}>
                       {p.evidence_strength}
                     </span>
                   </div>
-                  <div className="font-mono text-blue-400 truncate">{p.file ?? '—'}</div>
-                  <div className="font-mono text-yellow-300">{p.function ?? '—'}()</div>
-                  <div className="text-gray-600">Lines {p.line_start ?? '?'}–{p.line_end ?? '?'}</div>
+                  <div className="font-mono text-blue-700 truncate">{p.file ?? '—'}</div>
+                  <div className="font-mono text-amber-700">{p.function ?? '—'}()</div>
+                  <div className="text-slate-500">Lines {p.line_start ?? '?'}–{p.line_end ?? '?'}</div>
                   {p.reason && (
-                    <p className="text-gray-500 text-[10px] mt-1 leading-relaxed line-clamp-2">
+                    <p className="text-slate-500 text-[10px] mt-1 leading-relaxed line-clamp-2">
                       {p.reason}
                     </p>
                   )}
@@ -341,10 +341,10 @@ function LLMDetails({ detail }: { detail: ApproachDetail | undefined }) {
               ))}
             </div>
           ) : (
-            <div className="text-xs text-gray-600 space-y-1">
-              <p className="text-red-400">No valid predictions produced.</p>
+            <div className="text-xs text-slate-500 space-y-1">
+              <p className="text-rose-700">No valid predictions produced.</p>
               {detail.error && (
-                <p className="text-gray-500">{detail.error.slice(0, 200)}</p>
+                <p className="text-slate-500">{detail.error.slice(0, 200)}</p>
               )}
             </div>
           )}
@@ -359,8 +359,8 @@ function LLMDetails({ detail }: { detail: ApproachDetail | undefined }) {
 function ComparisonTable({
   llm, rag
 }: { llm: ApproachDetail | undefined; rag: ApproachDetail | undefined }) {
-  const check = <CheckCircle2 size={12} className="text-green-400 mx-auto" />
-  const cross  = <XCircle     size={12} className="text-red-400   mx-auto" />
+  const check = <CheckCircle2 size={12} className="text-emerald-700 mx-auto" />
+  const cross  = <XCircle     size={12} className="text-rose-700   mx-auto" />
 
   const llmOk  = llm?.status === 'SUCCESS'
   const ragOk  = rag?.status === 'SUCCESS'
@@ -377,22 +377,22 @@ function ComparisonTable({
   ]
 
   return (
-    <div className="mt-4 border border-gray-800 rounded-lg overflow-hidden">
-      <div className="bg-gray-800/60 px-3 py-2 text-xs font-semibold text-gray-300 uppercase tracking-wider">
+    <div className="mt-4 border border-slate-200 rounded-lg overflow-hidden">
+      <div className="bg-slate-50/60 px-3 py-2 text-xs font-semibold text-slate-700 uppercase tracking-wider">
         Capability Comparison
       </div>
       <table className="w-full text-xs">
         <thead>
-          <tr className="border-b border-gray-800 text-gray-500">
+          <tr className="border-b border-slate-200 text-slate-500">
             <th className="text-left px-3 py-1.5 font-medium">Feature</th>
-            <th className="text-center px-3 py-1.5 font-medium text-yellow-400">LLM Only</th>
-            <th className="text-center px-3 py-1.5 font-medium text-green-400">RAG + LLM</th>
+            <th className="text-center px-3 py-1.5 font-medium text-amber-700">LLM Only</th>
+            <th className="text-center px-3 py-1.5 font-medium text-emerald-700">RAG + LLM</th>
           </tr>
         </thead>
         <tbody>
           {rows.map(row => (
-            <tr key={row.label} className="border-b border-gray-800/50 last:border-0">
-              <td className="px-3 py-1.5 text-gray-400">{row.label}</td>
+            <tr key={row.label} className="border-b border-slate-200/50 last:border-0">
+              <td className="px-3 py-1.5 text-slate-500">{row.label}</td>
               <td className="px-3 py-1.5 text-center">{row.llm ? check : cross}</td>
               <td className="px-3 py-1.5 text-center">{row.rag ? check : cross}</td>
             </tr>
@@ -415,36 +415,36 @@ function ApproachSummaryRow({
 
   return (
     <div className={clsx('rounded-lg p-3 border', {
-      'border-green-900/40 bg-green-950/10': status === 'SUCCESS',
-      'border-red-900/40   bg-red-950/10':   status !== 'SUCCESS',
+      'border-emerald-200/40 bg-emerald-50/10': status === 'SUCCESS',
+      'border-rose-200/40   bg-rose-50/10':   status !== 'SUCCESS',
     })}>
       <div className="flex items-center justify-between mb-2">
         <span className={clsx('text-xs font-semibold', color)}>{label}</span>
         <span className={clsx('text-[10px] font-mono px-1.5 py-0.5 rounded', {
-          'bg-green-900/40 text-green-300': status === 'SUCCESS',
-          'bg-red-900/40   text-red-300':   status !== 'SUCCESS',
+          'bg-emerald-50/40 text-emerald-700': status === 'SUCCESS',
+          'bg-rose-50/40   text-rose-700':   status !== 'SUCCESS',
         })}>
           {status}
         </span>
       </div>
       {top1 ? (
         <>
-          <div className="text-xs text-gray-500 mb-0.5">Top-1</div>
-          <div className="font-mono text-xs text-blue-400 truncate">{safeFileName(top1.file)}</div>
-          <div className="font-mono text-xs text-yellow-300">{top1.function ?? ''}()</div>
-          <div className="text-[10px] text-gray-600 mt-0.5">
+          <div className="text-xs text-slate-500 mb-0.5">Top-1</div>
+          <div className="font-mono text-xs text-blue-700 truncate">{safeFileName(top1.file)}</div>
+          <div className="font-mono text-xs text-amber-700">{top1.function ?? ''}()</div>
+          <div className="text-[10px] text-slate-500 mt-0.5">
             L{top1.line_start}–{top1.line_end} · {top1.evidence_strength}
           </div>
           {preds.length > 1 && (
-            <div className="text-[10px] text-gray-600 mt-1">+{preds.length - 1} more candidates</div>
+            <div className="text-[10px] text-slate-500 mt-1">+{preds.length - 1} more candidates</div>
           )}
         </>
       ) : (
-        <div className="text-xs text-gray-600 mt-1">
+        <div className="text-xs text-slate-500 mt-1">
           {detail?.error?.slice(0, 80) || 'No predictions produced'}
         </div>
       )}
-      <div className="text-[10px] text-gray-600 mt-1.5">Latency: {latency}</div>
+      <div className="text-[10px] text-slate-500 mt-1.5">Latency: {latency}</div>
     </div>
   )
 }
@@ -486,12 +486,12 @@ export default function LLMvsRAGPanel({
   const ragStepStates = deriveStepStates(RAG_LLM_STEPS,  ragStages, ragStatus, ragProcessing)
 
   return (
-    <div className="card border border-gray-700/50">
+    <div className="card border border-slate-200/50">
       {/* Header */}
       <div className="card-header mb-5">
-        <Zap size={14} className="text-brand-400" />
+        <Zap size={14} className="text-brand-700" />
         <span className="font-semibold">LLM Only  vs  RAG + LLM</span>
-        <span className="ml-2 text-xs text-gray-500">
+        <span className="ml-2 text-xs text-slate-500">
           Two independent research pipelines — actual execution shown
         </span>
       </div>
@@ -502,14 +502,14 @@ export default function LLMvsRAGPanel({
         {/* LLM Only */}
         <div>
           {/* Title */}
-          <div className="flex items-center gap-2 mb-3 pb-2 border-b border-yellow-900/30">
-            <Zap size={13} className="text-yellow-400" />
-            <span className="font-semibold text-yellow-300 text-sm">LLM Only</span>
+          <div className="flex items-center gap-2 mb-3 pb-2 border-b border-amber-200/30">
+            <Zap size={13} className="text-amber-700" />
+            <span className="font-semibold text-amber-700 text-sm">LLM Only</span>
             <span className={clsx(
               'ml-auto text-[10px] font-mono px-1.5 py-0.5 rounded',
               llmStatus === 'SUCCESS'
-                ? 'bg-green-900/40 text-green-300'
-                : 'bg-red-900/40 text-red-300'
+                ? 'bg-emerald-50/40 text-emerald-700'
+                : 'bg-rose-50/40 text-rose-700'
             )}>
               {llmStatus}
             </span>
@@ -529,10 +529,10 @@ export default function LLMvsRAGPanel({
 
           {/* Footer labels */}
           <div className="mt-3 space-y-1">
-            <p className="text-[10px] text-gray-500 italic">
+            <p className="text-[10px] text-slate-500 italic">
               LLM receives issue + repository context directly
             </p>
-            <p className="text-[10px] text-red-400/70 italic">No semantic retrieval</p>
+            <p className="text-[10px] text-rose-700/70 italic">No semantic retrieval</p>
           </div>
 
           {/* LLM prediction details (expandable) */}
@@ -542,14 +542,14 @@ export default function LLMvsRAGPanel({
         {/* RAG + LLM */}
         <div>
           {/* Title */}
-          <div className="flex items-center gap-2 mb-3 pb-2 border-b border-green-900/30">
-            <Search size={13} className="text-green-400" />
-            <span className="font-semibold text-green-300 text-sm">RAG + LLM</span>
+          <div className="flex items-center gap-2 mb-3 pb-2 border-b border-emerald-200/30">
+            <Search size={13} className="text-emerald-700" />
+            <span className="font-semibold text-emerald-700 text-sm">RAG + LLM</span>
             <span className={clsx(
               'ml-auto text-[10px] font-mono px-1.5 py-0.5 rounded',
               ragStatus === 'SUCCESS'
-                ? 'bg-green-900/40 text-green-300'
-                : 'bg-red-900/40 text-red-300'
+                ? 'bg-emerald-50/40 text-emerald-700'
+                : 'bg-rose-50/40 text-rose-700'
             )}>
               {ragStatus}
             </span>
@@ -574,10 +574,10 @@ export default function LLMvsRAGPanel({
 
           {/* Footer */}
           <div className="mt-3 space-y-1">
-            <p className="text-[10px] text-gray-500 italic">
+            <p className="text-[10px] text-slate-500 italic">
               LLM receives issue + semantically retrieved evidence
             </p>
-            <p className="text-[10px] text-green-400/70 italic">
+            <p className="text-[10px] text-emerald-700/70 italic">
               Embedding: {ragDetail?.embedding_model ?? 'all-MiniLM-L6-v2 (fallback)'}
             </p>
           </div>
@@ -592,10 +592,10 @@ export default function LLMvsRAGPanel({
 
       {/* ── Approach summary cards ── */}
       <div className="mt-4">
-        <div className="text-xs text-gray-500 uppercase tracking-wider mb-2">Approach Comparison</div>
+        <div className="text-xs text-slate-500 uppercase tracking-wider mb-2">Approach Comparison</div>
         <div className="grid grid-cols-2 gap-3">
-          <ApproachSummaryRow label="LLM Only"  detail={llmDetail} color="text-yellow-400" />
-          <ApproachSummaryRow label="RAG + LLM" detail={ragDetail}  color="text-green-400" />
+          <ApproachSummaryRow label="LLM Only"  detail={llmDetail} color="text-amber-700" />
+          <ApproachSummaryRow label="RAG + LLM" detail={ragDetail}  color="text-emerald-700" />
         </div>
       </div>
     </div>

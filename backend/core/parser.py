@@ -162,9 +162,9 @@ class MultiFileParser:
         """Parse all source files and return indexed FunctionUnits."""
         all_units: List[FunctionUnit] = []
         for file_path in source_files:
-            if self.language == "python":
+            if file_path.suffix == ".py":
                 units = self._python_parser.parse_file(file_path, repo_root)
-            elif self.language in ("javascript", "typescript"):
+            elif file_path.suffix in (".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx"):
                 units = self._get_js_parser().parse_file(file_path, repo_root)
             else:
                 logger.warning("No parser for language: %s", self.language)

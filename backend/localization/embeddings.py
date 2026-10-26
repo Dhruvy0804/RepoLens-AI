@@ -42,10 +42,10 @@ OLLAMA_EMBED_MODELS = {
 }
 
 # Fallback sentence-transformers model — small, fast, always available
-FALLBACK_ST_MODEL = "all-MiniLM-L6-v2"
+FALLBACK_ST_MODEL = settings.embedding_fallback_model
 
-OLLAMA_BATCH_SIZE = 16
-OLLAMA_BASE_URL = "http://localhost:11434"
+OLLAMA_BATCH_SIZE = settings.embedding_batch_size
+OLLAMA_BASE_URL = settings.ollama_base_url.rstrip("/")
 
 
 @dataclass
@@ -289,13 +289,15 @@ class CodeVectorStore:
         self._use_ollama = _is_ollama_model(self.model_name)
         self.actual_model_used: str = self.model_name
         self.backend_used: str = "pending"
+        self._st_model = None
+        self.cache_stats = {}
         logger.info(
             "CodeVectorStore: configured model=%s ollama_preferred=%s",
             self.model_name, self._use_ollama,
         )
 
     def _embed(self, texts: List[str]) -> np.ndarray:
-        if self._use_ollama:
+        if self._use_ollama and self._index is None:
             result = _embed_with_ollama(texts, self.model_name)
             if result is not None:
                 self.backend_used = f"ollama/{self.model_name}"
@@ -308,8 +310,16 @@ class CodeVectorStore:
             self.actual_model_used = FALLBACK_ST_MODEL
             self.backend_used = f"sentence-transformers/{FALLBACK_ST_MODEL} (fallback)"
 
-        st_model = FALLBACK_ST_MODEL if self._use_ollama else self.model_name
-        result = _embed_with_sentence_transformers(texts, st_model)
+        if self._index is not None and self.backend_used.startswith("ollama/"):
+            result = _embed_with_ollama(texts, self.model_name)
+            if result is None:
+                raise RuntimeError("Embedding backend unavailable; refusing to mix vector spaces.")
+            return result
+        st_model = self.actual_model_used
+        if self._st_model is None:
+            from sentence_transformers import SentenceTransformer
+            self._st_model = SentenceTransformer(st_model, revision=settings.embedding_revision or None)
+        result = self._st_model.encode(texts, normalize_embeddings=True).astype(np.float32)
         if not self._use_ollama:
             self.actual_model_used = st_model
             self.backend_used = f"sentence-transformers/{st_model}"
@@ -343,7 +353,46 @@ class CodeVectorStore:
             ))
 
         logger.info("Embedding %d chunks (model: %s)...", len(texts), self.model_name)
-        vectors = self._embed(texts)
+        from localization.vector_cache import VectorCache, model_namespace
+        cache = None
+        cache_note = None
+        if settings.enable_index_cache:
+            try:
+                cache = VectorCache(model_namespace(self.model_name, self._use_ollama))
+            except Exception as exc:
+                cache_note = str(exc)
+                logger.warning("Vector cache unavailable: %s", exc)
+        preferred = ("ollama/" if self._use_ollama else "sentence-transformers/") + self.model_name
+        cached = cache.get(texts, preferred) if cache else {}
+        hashes = [VectorCache.key(text) for text in texts]
+        missing = [text for text, key in zip(texts, hashes) if key not in cached]
+        new_values = {}
+        if missing:
+            embedded = self._embed(missing)
+            if embedded.shape[0] != len(missing) or not np.isfinite(embedded).all():
+                raise ValueError("Embedding backend returned invalid vectors.")
+            new_values = {VectorCache.key(text): vector for text, vector in zip(missing, embedded)}
+            if self.backend_used != preferred:
+                cached = cache.get(texts, self.backend_used) if cache else {}
+                remaining = [text for text, key in zip(texts, hashes)
+                             if key not in cached and key not in new_values]
+                if remaining:
+                    extra = self._embed(remaining)
+                    new_values.update({VectorCache.key(text): vector for text, vector in zip(remaining, extra)})
+            if cache:
+                cache.put(new_values, self.backend_used)
+        else:
+            self.backend_used = preferred
+            self.actual_model_used = self.model_name
+        reused = sum(key in cached for key in hashes)
+        values = {**cached, **new_values}
+        vectors = np.stack([values[key] for key in hashes]).astype(np.float32)
+        self.cache_stats = {
+            "enabled": settings.enable_index_cache, "total_chunks": len(texts),
+            "reused_chunks": reused, "embedded_chunks": len(texts) - reused,
+            "backend": self.backend_used, "model": self.actual_model_used,
+            "duration_ms": round((time.time() - start) * 1000, 3), "note": cache_note,
+        }
         self._dim = vectors.shape[1]
 
         self._index = faiss.IndexFlatIP(self._dim)

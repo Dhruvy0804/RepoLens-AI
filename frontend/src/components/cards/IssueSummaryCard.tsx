@@ -1,101 +1,38 @@
-import { Github, FileText, CheckCircle2 } from 'lucide-react'
+import { Github, FileText, GitCommitHorizontal, Languages, Clock3 } from 'lucide-react'
 import type { AnalysisResult } from '../../types'
+import VerificationBadge from '../VerificationBadge'
 
 interface Props { result: AnalysisResult }
 
-const PIPELINE_STEPS = [
-  'GitHub Repository',
-  'Clone / Commit',
-  'Repository Analysis',
-  'AST / Function Extraction',
-  'Dependency / Call Graph',
-  'Code Index (FAISS)',
-  'Four Localization Approaches',
-  'Candidate Ranking',
-  'Root Cause Analysis',
-  'Fix Proposal',
-  'Verification',
-]
-
 export default function IssueSummaryCard({ result }: Props) {
-  const commitShort = result.commit_hash?.slice(0, 8) ?? '—'
-  const repoName = result.repo_url.replace('https://github.com/', '')
-
+  const repoName = result.repo_url.replace('https://github.com/', '').replace(/\.git$/, '')
+  const statusClass = result.status === 'completed' ? 'badge-green' : result.status === 'failed' ? 'badge-red' : 'badge-yellow'
   return (
-    <div className="card">
-      <div className="card-header mb-4">
-        <FileText size={14} />
-        Issue + Repository
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {/* Left: issue + repo details */}
-        <div className="md:col-span-2 space-y-3">
-          <div className="flex items-start gap-2">
-            <Github size={15} className="text-gray-500 mt-0.5 shrink-0" />
-            <div>
-              <div className="text-xs text-gray-500 mb-0.5">Repository</div>
-              <a
-                href={result.repo_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-sm text-blue-400 hover:text-blue-300 transition-colors break-all"
-              >
-                {repoName}
-              </a>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-3 text-xs">
-            <div className="bg-gray-800/50 rounded-lg p-2">
-              <div className="text-gray-500 mb-0.5">Commit</div>
-              <div className="font-mono text-gray-300">{commitShort}</div>
-            </div>
-            <div className="bg-gray-800/50 rounded-lg p-2">
-              <div className="text-gray-500 mb-0.5">Language</div>
-              <div className="text-gray-300 capitalize">{result.detected_language || '—'}</div>
-            </div>
-            <div className="bg-gray-800/50 rounded-lg p-2">
-              <div className="text-gray-500 mb-0.5">Status</div>
-              <div className="flex items-center gap-1">
-                <CheckCircle2 size={10} className="text-green-400" />
-                <span className="text-green-400">{result.status}</span>
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <div className="text-xs text-gray-500 mb-1.5">Bug Report</div>
-            <div className="bg-gray-800/50 rounded-lg p-3 text-sm text-gray-300 leading-relaxed border border-gray-700/50">
-              {result.issue_description}
-            </div>
+    <section className="card">
+      <div className="section-heading flex-wrap">
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="section-heading-icon shrink-0"><Github size={19} /></span>
+          <div className="min-w-0"><p className="!mt-0 mb-1">Repository investigation</p>
+            <a href={result.repo_url} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-700 break-all hover:underline">{repoName}</a>
           </div>
         </div>
-
-        {/* Right: analysis pipeline */}
-        <div>
-          <div className="text-xs text-gray-500 uppercase tracking-wider mb-3">Analysis Pipeline</div>
-          <div className="flex flex-col items-start gap-0">
-            {PIPELINE_STEPS.map((step, i) => (
-              <div key={step} className="flex flex-col items-start w-full">
-                <div className="flex items-center gap-2 text-xs">
-                  <CheckCircle2 size={10} className="text-green-400 shrink-0" />
-                  <span className={
-                    i < 6 ? 'text-green-400' :
-                    i < 9 ? 'text-blue-400' :
-                    'text-gray-500'
-                  }>
-                    {step}
-                  </span>
-                </div>
-                {i < PIPELINE_STEPS.length - 1 && (
-                  <div className="ml-[5px] h-2 border-l border-gray-700" />
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
+        <span className={'badge capitalize ' + statusClass}>{result.status}</span>
       </div>
-    </div>
+      <div className="flex flex-wrap gap-x-6 gap-y-3 text-xs text-slate-500 pb-5">
+        <span className="inline-flex items-center gap-2"><GitCommitHorizontal size={15} /><span className="font-mono">{result.commit_hash?.slice(0, 8) || 'Commit unavailable'}</span></span>
+        <span className="inline-flex items-center gap-2 capitalize"><Languages size={15} />{result.detected_language || 'Language unavailable'}</span>
+        {result.timestamp && <span className="inline-flex items-center gap-2"><Clock3 size={15} />{new Date(result.timestamp).toLocaleString()}</span>}
+      </div>
+      <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+        <h3 className="flex items-center gap-2 text-xs font-semibold text-slate-600 mb-2"><FileText size={14} />Reported issue</h3>
+        <p className="text-sm leading-relaxed whitespace-pre-wrap break-words">{result.issue_description}</p>
+      </div>
+      <div className="flex flex-wrap items-center gap-3 pt-5 text-xs text-slate-500">
+        <span>Fix verification</span>
+        {result.verification ? <VerificationBadge status={result.verification.status} /> : <span className="badge badge-gray">Not run</span>}
+        {result.telemetry && <span className="sm:ml-auto">{(result.telemetry.duration_ms / 1000).toFixed(1)}s elapsed · {result.telemetry.total_llm_tokens.toLocaleString()} LLM tokens</span>}
+      </div>
+      {result.error && <p role="alert" className="text-sm text-rose-700 mt-4 break-words">{result.error}</p>}
+    </section>
   )
 }

@@ -154,6 +154,21 @@ export interface VerificationResult {
   failed_after: number
   notes: string
   docker_used: boolean
+  regression_reproduced?: boolean | null
+  regression_fixed?: boolean | null
+  regressions_detected?: boolean | null
+  commands?: Record<string, string>
+  exit_codes?: Record<string, number>
+  outputs?: Record<string, string>
+}
+
+export interface AnalysisStage {
+  stage: string
+  status: string
+  duration_ms: number
+  started_at: string
+  error?: string
+  resources?: ResourceUsage
 }
 
 export interface AnalysisResult {
@@ -176,6 +191,28 @@ export interface AnalysisResult {
   bug_explanation?: BugExplanation
   proposed_fix?: ProposedFix
   verification?: VerificationResult
+  failure_evidence?: {
+    logs: string; truncated: boolean
+    matched_frames: Array<{ file: string; function: string; line: number }>
+  }
+  revision?: {
+    head_commit?: string; base_commit?: string; pr_number?: number; pr_title?: string; pr_url?: string
+    changed_files?: string[]
+    changed_functions?: Array<{ file: string; function: string; line_start: number; line_end: number }>
+    affected_callers?: Array<{ file: string; function: string }>
+    diff?: string; diff_truncated?: boolean; note?: string
+  }
+  regression_test?: {
+    status: string; file: string; language: string; code: string; explanation?: string; error?: string
+    token_usage?: { total_tokens?: number }
+  }
+  telemetry?: {
+    duration_ms: number; total_llm_tokens: number; localization_tokens: number
+    stages: AnalysisStage[]
+    index_cache: { enabled?: boolean; total_chunks?: number; reused_chunks?: number; embedded_chunks?: number; duration_ms?: number; backend?: string; note?: string }
+    llm_calls?: Array<{ provider: string; model: string; duration_ms: number; usage: { total_tokens?: number }; error?: string }>
+    resource_scope: string
+  }
   error?: string
 }
 

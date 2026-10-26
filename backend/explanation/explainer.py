@@ -22,14 +22,15 @@ from core.models import (
     AffectedComponent,
 )
 from localization.llm_client import get_llm_client
+from config.settings import settings
 from localization.prompts import EXPLANATION_SYSTEM, EXPLANATION_USER
 
 logger = logging.getLogger(__name__)
 
 # Source code snippet sent to the LLM — keep short to stay under context limit
-MAX_SOURCE_CHARS = 800
+MAX_SOURCE_CHARS = settings.context_max_chars
 # Max tokens for explanation response — enough for structured JSON, not a novel
-MAX_TOKENS = 600
+MAX_TOKENS = settings.llm_max_tokens
 
 
 def _format_affected(predictions: List[PredictedLocation]) -> str:
@@ -130,10 +131,10 @@ class BugExplainer:
                 rc_file = top.file
 
             root_cause = RootCause(
-                file=rc_file,
-                function=rc_raw.get("function", top.function),
-                line_start=rc_raw.get("line_start", top.line_start),
-                line_end=rc_raw.get("line_end", top.line_end),
+                file=top.file,
+                function=top.function,
+                line_start=top.line_start,
+                line_end=top.line_end,
                 explanation=rc_raw.get("explanation", raw.get("why_is_it_wrong", "")),
             )
 

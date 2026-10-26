@@ -100,13 +100,13 @@ class KeywordSearchLocalizer:
         commit_hash: str,
         top_k: int = 5,
     ) -> LocalizationResult:
-        start = time.time()
+        start = time.perf_counter()
 
         keywords = _extract_keywords(issue_text)
         logger.info("[Keyword] Extracted keywords: %s", keywords)
 
         if not keywords:
-            elapsed = (time.time() - start) * 1000
+            elapsed = (time.perf_counter() - start) * 1000
             return LocalizationResult(
                 approach=LocalizationApproach.KEYWORD,
                 issue_id=issue_id,
@@ -180,7 +180,7 @@ class KeywordSearchLocalizer:
                 candidate_type="supporting_evidence",
             ))
 
-        elapsed = (time.time() - start) * 1000
+        elapsed = (time.perf_counter() - start) * 1000
         logger.info(
             "[Keyword] %d primary + %d supporting in %.1f ms",
             len([p for p in predictions if not p.is_test_file]),
@@ -198,4 +198,6 @@ class KeywordSearchLocalizer:
             predictions=predictions,
             latency_ms=elapsed,
             status=status,
+            num_source_predictions=sum(not p.is_test_file for p in predictions),
+            num_test_predictions=sum(p.is_test_file for p in predictions),
         )

@@ -1,23 +1,25 @@
-import { useState } from 'react'
-import { analyzeRepositoryStream, type ProgressEvent } from '../api/client'
+import { useEffect, useState } from 'react'
+import { analyzeRepositoryStream, getConfiguration, type ProgressEvent } from '../api/client'
 import type { AnalysisResult, PredictedLocation, BugExplanation, ProposedFix, RepoStats } from '../types'
-import { Bug, Loader2, AlertCircle, Github, FileText, CheckCircle2, Clock } from 'lucide-react'
+import { Bug, Loader2, AlertCircle, Github, CheckCircle2, Clock, ArrowRight, GitBranch, Layers, ShieldCheck, Terminal, ScanLine } from 'lucide-react'
 import Dashboard from '../components/Dashboard'
 import clsx from 'clsx'
 
-const EXAMPLE_REPO  = 'https://github.com/tanurag-shrivastava/AstroLive'
-const EXAMPLE_ISSUE = 'The API key is not showing any response when calling the NASA API.'
-
 // Pipeline stages shown in the live progress panel
 const STAGES = [
+  { key: 'revision', label: 'Resolve repository revision', phase: 'parse' },
   { key: 'cloning',       label: 'Repository cloned',         phase: 'parse' },
   { key: 'parsing',       label: 'Files scanned',             phase: 'parse' },
-  { key: 'localizing',    label: 'Functions extracted',       phase: 'parse' },
+  { key: 'change_analysis', label: 'Analyze revision changes', phase: 'parse' },
+  { key: 'keyword', label: 'Keyword localization', phase: 'parse' },
+  { key: 'structural', label: 'Structural localization', phase: 'parse' },
   { key: 'embedding',     label: 'Dependency graph + index',  phase: 'index' },
   { key: 'llm_only',      label: 'LLM-only localization',     phase: 'llm' },
   { key: 'rag_llm',       label: 'RAG + LLM localization',    phase: 'llm' },
   { key: 'explanation',   label: 'Root cause explanation',    phase: 'explain' },
+  { key: 'regression_test', label: 'Regression test generation', phase: 'explain' },
   { key: 'fix',           label: 'Fix proposal',              phase: 'explain' },
+  { key: 'verification', label: 'Sandbox verification', phase: 'explain' },
 ]
 
 const APPROACH_LABELS: Record<string, string> = {
@@ -28,11 +30,11 @@ const APPROACH_LABELS: Record<string, string> = {
 }
 
 const STATUS_COLOR: Record<string, string> = {
-  SUCCESS:        'text-green-400',
-  TIMEOUT:        'text-red-400',
-  API_ERROR:      'text-red-400',
-  PARSING_ERROR:  'text-orange-400',
-  EMPTY_RESPONSE: 'text-gray-500',
+  SUCCESS:        'text-emerald-700',
+  TIMEOUT:        'text-rose-700',
+  API_ERROR:      'text-rose-700',
+  PARSING_ERROR:  'text-orange-700',
+  EMPTY_RESPONSE: 'text-slate-500',
 }
 
 interface ApproachLive {
@@ -101,6 +103,19 @@ export default function BugAnalysisPage() {
   const [error,     setError]     = useState<string | null>(null)
   const [live,      setLive]      = useState<LiveState>(initialLive)
 
+  const [failureLogs, setFailureLogs] = useState('')
+  const [commitSha, setCommitSha] = useState('')
+  const [baseSha, setBaseSha] = useState('')
+  const [prNumber, setPrNumber] = useState('')
+  const [generateTest, setGenerateTest] = useState(false)
+  const [verifyFix, setVerifyFix] = useState(false)
+  const [testCommand, setTestCommand] = useState('')
+  const [dockerImage, setDockerImage] = useState('')
+  const [verificationEnabled, setVerificationEnabled] = useState(false)
+  useEffect(() => {
+    getConfiguration().then(config => setVerificationEnabled(config.verification_enabled)).catch(() => {})
+  }, [])
+
   function handleProgress(event: ProgressEvent) {
     setLive(prev => {
       const next = { ...prev, completedStages: new Set(prev.completedStages) }
@@ -115,9 +130,8 @@ export default function BugAnalysisPage() {
 
       if (event.stage) {
         next.currentStage = event.stage
-        const idx = STAGES.findIndex(s => s.key === event.stage)
-        if (idx > 0) {
-          STAGES.slice(0, idx).forEach(s => next.completedStages.add(s.key))
+        if (prev.currentStage && prev.currentStage !== event.stage) {
+          next.completedStages.add(prev.currentStage)
         }
       }
 
@@ -203,7 +217,13 @@ export default function BugAnalysisPage() {
     setLive(initialLive)
     try {
       const data = await analyzeRepositoryStream(
-        { repo_url: repoUrl.trim(), issue_description: issueText.trim(), run_verification: false },
+        {
+          repo_url: repoUrl.trim(), issue_description: issueText.trim(), failure_logs: failureLogs,
+          commit_sha: commitSha.trim() || undefined, base_commit_sha: baseSha.trim() || undefined,
+          pr_number: prNumber ? Number(prNumber) : undefined,
+          generate_regression_test: generateTest, run_verification: verifyFix,
+          test_command: testCommand.trim() || undefined, docker_image: dockerImage.trim() || undefined,
+        },
         handleProgress,
       )
       setResult(data)
@@ -214,7 +234,7 @@ export default function BugAnalysisPage() {
       } else if (msg.includes('No source files')) {
         msg = 'No supported source files found. Supported: Python, JavaScript, TypeScript.'
       } else if (msg.includes('Failed to fetch') || msg.includes('NetworkError') || msg.includes('CORS')) {
-        msg = 'Cannot connect to backend at localhost:8000. Make sure the backend server is running.'
+        msg = 'Cannot connect to the API. Check the server and configured API URL.'
       }
       setError(msg)
     } finally {
@@ -230,97 +250,160 @@ export default function BugAnalysisPage() {
 
   return (
     <div className="space-y-5">
-      {/* ── Input form ────────────────────────────────────────────── */}
-      <div className="card">
-        <div className="card-header"><Bug size={14} />Bug Analysis</div>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-xs text-gray-400 mb-1.5">GitHub Repository URL</label>
-            <div className="relative">
-              <Github size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
-              <input
-                type="url"
-                value={repoUrl}
-                onChange={e => setRepoUrl(e.target.value)}
-                placeholder="https://github.com/username/repository"
-                className="w-full bg-gray-800 border border-gray-700 rounded-lg pl-9 pr-3 py-2.5 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
-                required disabled={loading}
-              />
-            </div>
-          </div>
-          <div>
-            <label className="block text-xs text-gray-400 mb-1.5">Issue / Bug Description</label>
-            <div className="relative">
-              <FileText size={15} className="absolute left-3 top-3 text-gray-500" />
-              <textarea
-                value={issueText}
-                onChange={e => setIssueText(e.target.value)}
-                placeholder="Describe the bug you're seeing..."
-                rows={3}
-                className="w-full bg-gray-800 border border-gray-700 rounded-lg pl-9 pr-3 py-2.5 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 resize-none"
-                required disabled={loading}
-              />
-            </div>
-          </div>
-          <div className="flex items-center justify-between">
-            <button
-              type="button"
-              onClick={() => { setRepoUrl(EXAMPLE_REPO); setIssueText(EXAMPLE_ISSUE) }}
-              className="text-xs text-brand-400 hover:text-brand-300 transition-colors"
-              disabled={loading}
-            >
-              Use example →
-            </button>
-            <button type="submit" disabled={loading || !repoUrl || !issueText} className="btn-primary flex items-center gap-2">
-              {loading
-                ? <><Loader2 size={16} className="animate-spin" />Analyzing...</>
-                : <><Bug size={16} />Analyze Bug</>}
-            </button>
-          </div>
-        </form>
+      <div className="page-intro">
+        <div className="page-eyebrow"><Bug size={12} /> New investigation</div>
+        <h1>A clearer path to<br className="hidden sm:block" /> <em>the root cause.</em></h1>
+        <p>Bring the repository and the bug report. Connect the evidence, find the likely source, and build a plan to fix it.</p>
       </div>
 
-      {/* ── Live progress panel ───────────────────────────────────── */}
+      <div className="analysis-grid">
+        <section className="card analysis-form" aria-labelledby="analysis-title">
+          <div className="section-heading">
+            <div><h2 id="analysis-title">Start an analysis</h2><p>Your repository. Your context. One investigation.</p></div>
+            <span className="section-heading-icon"><ScanLine size={18} /></span>
+          </div>
+          <form onSubmit={handleSubmit} aria-busy={loading} id="analysis-form">
+            <div className="form-section">
+              <label htmlFor="repository-url" className="field-label">GitHub repository <span>Required</span></label>
+              <div className="field-icon"><Github size={16} />
+                <input id="repository-url" type="url" autoComplete="url" value={repoUrl}
+                  onChange={e => setRepoUrl(e.target.value)} placeholder="https://github.com/owner/repository"
+                  className="field" required disabled={loading} aria-describedby="repository-hint" />
+              </div>
+              <p className="field-hint" id="repository-hint">Use a public repository or paste a pull-request URL.</p>
+            </div>
+            <div className="form-section">
+              <label htmlFor="issue-description" className="field-label">What went wrong? <span>Required</span></label>
+              <textarea id="issue-description" value={issueText} onChange={e => setIssueText(e.target.value)}
+                placeholder="Describe the unexpected behavior, what you expected, and how to reproduce it."
+                rows={5} className="field" required disabled={loading} aria-describedby="issue-hint" />
+              <p className="field-hint" id="issue-hint">A specific report helps connect the symptoms to the right code.</p>
+            </div>
+
+            <details className="evidence-disclosure">
+              <summary><Terminal size={15} /> Runtime evidence <span className="label-chip">{failureLogs ? failureLogs.length.toLocaleString() + ' characters' : 'Optional'}</span></summary>
+              <label htmlFor="failure-logs" className="field-label">Logs or stack trace</label>
+              <textarea id="failure-logs" value={failureLogs} onChange={e => setFailureLogs(e.target.value)}
+                rows={6} maxLength={100000} disabled={loading} className="field font-mono"
+                placeholder="Paste a failing test, error log, or stack trace..."
+                aria-describedby="log-privacy-hint" />
+              <p className="field-hint" id="log-privacy-hint">Code and logs go to your configured model. Remove secrets before submitting.</p>
+            </details>
+
+            <details className="evidence-disclosure">
+              <summary><GitBranch size={15} /> Code version &amp; fix testing <span className="label-chip">Optional</span></summary>
+              <p className="field-hint mb-4">Leave these blank to analyze the latest code with the default test settings.</p>
+              <div className="options-grid">
+                <label>Code version to analyze
+                  <input value={commitSha} onChange={e => setCommitSha(e.target.value)} disabled={loading}
+                    pattern="[0-9a-fA-F]{40}" placeholder="Paste the full 40-character commit ID" className="field font-mono" />
+                </label>
+                <label>Older version to compare against
+                  <input value={baseSha} onChange={e => setBaseSha(e.target.value)} disabled={loading}
+                    pattern="[0-9a-fA-F]{40}" placeholder="Optional: full 40-character commit ID" className="field font-mono" />
+                </label>
+                <label>Pull request to analyze
+                  <input type="number" min="1" value={prNumber} onChange={e => setPrNumber(e.target.value)}
+                    disabled={loading} placeholder="Pull request number, e.g. 12" className="field" />
+                </label>
+                <label>Command to run tests
+                  <input value={testCommand} onChange={e => setTestCommand(e.target.value)} disabled={loading}
+                    placeholder="Auto-detect, or enter pytest / npm test" className="field font-mono" />
+                </label>
+              </div>
+              <label className="field-label mt-4" htmlFor="docker-image">Test environment (Docker image)</label>
+              <input id="docker-image" value={dockerImage} onChange={e => setDockerImage(e.target.value)}
+                disabled={loading} placeholder="Use the server's configured image" className="field font-mono" />
+              <p className="field-hint">To test a fix, Docker must be available and the selected image must contain this repository’s test dependencies.</p>
+            </details>
+
+            <div className="analysis-toggles">
+              <label className="option-toggle">
+                <input type="checkbox" checked={generateTest} onChange={e => setGenerateTest(e.target.checked)} disabled={loading} />
+                <span><strong>Create a test for this bug</strong><small>Generate a test that checks the reported behavior.</small></span>
+              </label>
+              <label className="option-toggle">
+                <input type="checkbox" checked={verifyFix} onChange={e => setVerifyFix(e.target.checked)}
+                  disabled={loading || !verificationEnabled} />
+                <span><strong>Test the proposed fix</strong><small>{verificationEnabled ? 'Test the proposed fix on an isolated copy.' : 'Enable Docker verification on the server to use this.'}</small></span>
+              </label>
+            </div>
+            <div className="form-submit-row">
+              <p><ShieldCheck size={13} /> Your original repository stays unchanged.</p>
+              <button type="submit" disabled={loading || !repoUrl || !issueText} className="btn-primary">
+                {loading ? <><Loader2 size={15} className="animate-spin" />Analyzing repository...</>
+                  : <>Analyze repository <ArrowRight size={15} /></>}
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <aside className="analysis-aside" aria-label="How analysis works">
+          <div className="guide-card">
+            <div className="guide-overline">FROM SYMPTOM TO SOURCE</div>
+            <h2>Follow the evidence.</h2>
+            {[
+              ['Map the repository', 'Extract functions and understand how the code connects.'],
+              ['Find relevant context', 'Compare keyword, structural, LLM, and RAG approaches.'],
+              ['Explain the root cause', 'Review ranked locations, supporting code, and a proposed fix.'],
+              ['Check the change', 'Generate a regression test and verify the patch in Docker.'],
+            ].map(([title, text], index) => (
+              <div className="guide-step" key={title}>
+                <span className="guide-step-number">{String(index + 1).padStart(2, '0')}</span>
+                <div><strong>{title}</strong><p>{text}</p></div>
+              </div>
+            ))}
+          </div>
+          <div className="methods-card">
+            <h3><Layers size={14} /> Different methods. Shared evidence.</h3>
+            <div className="methods-grid">
+              {['Keyword search', 'Call graph', 'LLM only', 'RAG + LLM'].map(method => <span className="method-chip" key={method}><span />{method}</span>)}
+            </div>
+            <div className="stack-chips"><span>Python</span><span>JavaScript</span><span>TypeScript</span></div>
+          </div>
+        </aside>
+      </div>
+
       {loading && (
-        <div className="card">
+        <div className="card progress-card" aria-label="Analysis progress">
           <div className="card-header">
-            <Loader2 size={14} className="animate-spin text-brand-400" />
+            <Loader2 size={14} className="animate-spin text-brand-700" />
             Live Pipeline Progress
           </div>
 
           {live.currentMessage && (
-            <p className="text-sm text-brand-300 mb-4 font-medium">{live.currentMessage}</p>
+            <p role="status" aria-live="polite" className="text-sm text-brand-700 mb-4 font-medium">{live.currentMessage}</p>
           )}
 
           {/* Repo metadata */}
           {(live.language || live.commitHash) && (
-            <div className="flex flex-wrap gap-4 text-xs text-gray-500 mb-4">
-              {live.commitHash  && <span>Commit: <span className="font-mono text-gray-300">{live.commitHash}</span></span>}
-              {live.language    && <span>Language: <span className="text-gray-300 capitalize">{live.language}</span></span>}
-              {live.functions > 0 && <span>Functions: <span className="text-gray-300">{live.functions}</span></span>}
-              {live.sourceFiles > 0 && <span>Source: <span className="text-blue-400">{live.sourceFiles}</span></span>}
-              {live.testFiles > 0   && <span>Test: <span className="text-yellow-400">{live.testFiles}</span></span>}
-              {live.indexedChunks > 0 && <span>Indexed: <span className="text-brand-400">{live.indexedChunks}</span></span>}
+            <div className="flex flex-wrap gap-4 text-xs text-slate-500 mb-4">
+              {live.commitHash  && <span>Commit: <span className="font-mono text-slate-700">{live.commitHash}</span></span>}
+              {live.language    && <span>Language: <span className="text-slate-700 capitalize">{live.language}</span></span>}
+              {live.functions > 0 && <span>Functions: <span className="text-slate-700">{live.functions}</span></span>}
+              {live.sourceFiles > 0 && <span>Source: <span className="text-blue-700">{live.sourceFiles}</span></span>}
+              {live.testFiles > 0   && <span>Test: <span className="text-amber-700">{live.testFiles}</span></span>}
+              {live.indexedChunks > 0 && <span>Indexed: <span className="text-brand-700">{live.indexedChunks}</span></span>}
             </div>
           )}
 
           {/* Stages */}
           <div className="space-y-1.5 mb-4">
-            {STAGES.map(stage => {
+            {STAGES.filter(stage => (stage.key !== 'regression_test' || generateTest) && (stage.key !== 'verification' || verifyFix)).map(stage => {
               const st = stageStatus(stage.key)
               return (
                 <div key={stage.key} className={clsx(
                   'flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all',
-                  st === 'done'    && 'bg-green-900/20',
-                  st === 'active'  && 'bg-brand-900/30 border border-brand-800/50',
+                  st === 'done'    && 'bg-emerald-50/20',
+                  st === 'active'  && 'bg-brand-50/30 border border-brand-200/50',
                   st === 'pending' && 'opacity-40',
                 )}>
-                  {st === 'done'    && <CheckCircle2 size={14} className="text-green-400 shrink-0" />}
-                  {st === 'active'  && <Loader2 size={14} className="animate-spin text-brand-400 shrink-0" />}
-                  {st === 'pending' && <Clock size={14} className="text-gray-600 shrink-0" />}
+                  {st === 'done'    && <CheckCircle2 size={14} className="text-emerald-700 shrink-0" />}
+                  {st === 'active'  && <Loader2 size={14} className="animate-spin text-brand-700 shrink-0" />}
+                  {st === 'pending' && <Clock size={14} className="text-slate-500 shrink-0" />}
                   <span className={
-                    st === 'done' ? 'text-green-300' :
-                    st === 'active' ? 'text-brand-300' : 'text-gray-500'
+                    st === 'done' ? 'text-emerald-700' :
+                    st === 'active' ? 'text-brand-700' : 'text-slate-500'
                   }>
                     {stage.label}
                   </span>
@@ -331,38 +414,38 @@ export default function BugAnalysisPage() {
 
           {/* Approach results live */}
           {Object.keys(live.approachResults).length > 0 && (
-            <div className="border-t border-gray-800 pt-3">
-              <div className="text-xs text-gray-500 uppercase tracking-wider mb-2">Approach Results</div>
+            <div className="border-t border-slate-200 pt-3">
+              <div className="text-xs text-slate-500 uppercase tracking-wider mb-2">Approach Results</div>
 
               {/* Conventional baselines */}
-              <div className="text-[10px] text-gray-600 mb-1.5 pl-1 uppercase tracking-wider">
+              <div className="text-[10px] text-slate-500 mb-1.5 pl-1 uppercase tracking-wider">
                 Conventional Baselines
               </div>
               <div className="space-y-2 mb-3">
                 {(['keyword', 'structural'] as const).map(approach => {
                   const res = live.approachResults[approach]
                   if (!res) return null
-                  const statusCls = STATUS_COLOR[res.status ?? 'SUCCESS'] ?? 'text-gray-400'
+                  const statusCls = STATUS_COLOR[res.status ?? 'SUCCESS'] ?? 'text-slate-500'
                   return (
-                    <div key={approach} className="bg-gray-800/40 rounded-lg p-2">
+                    <div key={approach} className="bg-slate-50/40 rounded-lg p-2">
                       <div className="flex items-center gap-2 text-xs">
-                        <CheckCircle2 size={11} className="text-green-400 shrink-0" />
-                        <span className="text-gray-300 font-medium w-36">{APPROACH_LABELS[approach]}</span>
+                        <CheckCircle2 size={11} className="text-emerald-700 shrink-0" />
+                        <span className="text-slate-700 font-medium w-36">{APPROACH_LABELS[approach]}</span>
                         {res.error
-                          ? <span className="text-red-400">{res.error.slice(0, 50)}</span>
+                          ? <span className="text-rose-700">{res.error.slice(0, 50)}</span>
                           : <>
-                            <span className="text-green-400">{res.sourceCount} source</span>
-                            {res.count > res.sourceCount && <span className="text-orange-400">+{res.count - res.sourceCount} evidence</span>}
-                            {res.ms && <span className="text-gray-500">({res.ms.toFixed(0)}ms)</span>}
+                            <span className="text-emerald-700">{res.sourceCount} source</span>
+                            {res.count > res.sourceCount && <span className="text-orange-700">+{res.count - res.sourceCount} evidence</span>}
+                            {res.ms && <span className="text-slate-500">({res.ms.toFixed(0)}ms)</span>}
                             <span className={clsx('ml-auto font-mono', statusCls)}>{res.status}</span>
                           </>
                         }
                       </div>
                       {res.topFile && (
                         <div className="mt-1 pl-5 text-xs">
-                          <span className="font-mono text-blue-400">{res.topFile.split('/').pop()}</span>
-                          <span className="text-gray-600">::</span>
-                          <span className="font-mono text-yellow-300">{res.topFunction}()</span>
+                          <span className="font-mono text-blue-700">{res.topFile.split('/').pop()}</span>
+                          <span className="text-slate-500">::</span>
+                          <span className="font-mono text-amber-700">{res.topFunction}()</span>
                         </div>
                       )}
                     </div>
@@ -371,41 +454,41 @@ export default function BugAnalysisPage() {
               </div>
 
               {/* AI approaches */}
-              <div className="text-[10px] text-gray-600 mb-1.5 pl-1 uppercase tracking-wider">
+              <div className="text-[10px] text-slate-500 mb-1.5 pl-1 uppercase tracking-wider">
                 AI Approaches — primary comparison
               </div>
               <div className="space-y-2">
                 {(['llm_only', 'rag_llm'] as const).map(approach => {
                   const res = live.approachResults[approach]
                   if (!res) return null
-                  const aiColors: Record<string, string> = { llm_only: 'text-yellow-300', rag_llm: 'text-green-300' }
-                  const statusCls = STATUS_COLOR[res.status ?? 'SUCCESS'] ?? 'text-gray-400'
+                  const aiColors: Record<string, string> = { llm_only: 'text-amber-700', rag_llm: 'text-emerald-700' }
+                  const statusCls = STATUS_COLOR[res.status ?? 'SUCCESS'] ?? 'text-slate-500'
                   return (
-                    <div key={approach} className="bg-gray-800/40 rounded-lg p-2">
+                    <div key={approach} className="bg-slate-50/40 rounded-lg p-2">
                       <div className="flex items-center gap-2 text-xs">
-                        <CheckCircle2 size={11} className="text-green-400 shrink-0" />
+                        <CheckCircle2 size={11} className="text-emerald-700 shrink-0" />
                         <span className={clsx('font-medium w-36', aiColors[approach])}>{APPROACH_LABELS[approach]}</span>
                         {res.error
-                          ? <span className="text-red-400">{res.error.slice(0, 50)}</span>
+                          ? <span className="text-rose-700">{res.error.slice(0, 50)}</span>
                           : <>
-                            <span className="text-green-400">{res.sourceCount} source</span>
-                            {res.count > res.sourceCount && <span className="text-orange-400">+{res.count - res.sourceCount} evidence</span>}
-                            {res.ms && <span className="text-gray-500">({res.ms.toFixed(0)}ms)</span>}
+                            <span className="text-emerald-700">{res.sourceCount} source</span>
+                            {res.count > res.sourceCount && <span className="text-orange-700">+{res.count - res.sourceCount} evidence</span>}
+                            {res.ms && <span className="text-slate-500">({res.ms.toFixed(0)}ms)</span>}
                             <span className={clsx('ml-auto font-mono', statusCls)}>{res.status}</span>
                           </>
                         }
                       </div>
                       {res.topFile && (
                         <div className="mt-1 pl-5 text-xs">
-                          <span className="font-mono text-blue-400">{res.topFile.split('/').pop()}</span>
-                          <span className="text-gray-600">::</span>
-                          <span className="font-mono text-yellow-300">{res.topFunction}()</span>
+                          <span className="font-mono text-blue-700">{res.topFile.split('/').pop()}</span>
+                          <span className="text-slate-500">::</span>
+                          <span className="font-mono text-amber-700">{res.topFunction}()</span>
                         </div>
                       )}
                       {res.pipelineStages && res.pipelineStages.length > 0 && (
                         <div className="mt-1 pl-5 flex flex-wrap gap-1">
                           {(res.pipelineStages as string[]).slice(-3).map((s: string) => (
-                            <span key={s} className="text-[9px] bg-gray-700 text-gray-500 px-1 rounded font-mono">✓ {s}</span>
+                            <span key={s} className="text-[9px] bg-slate-100 text-slate-500 px-1 rounded font-mono">✓ {s}</span>
                           ))}
                         </div>
                       )}
@@ -418,14 +501,14 @@ export default function BugAnalysisPage() {
 
           {/* Preliminary top prediction */}
           {live.partialPredictions.length > 0 && (
-            <div className="border-t border-gray-800 pt-3 mt-3">
-              <div className="text-xs text-gray-500 uppercase tracking-wider mb-2">
+            <div className="border-t border-slate-200 pt-3 mt-3">
+              <div className="text-xs text-slate-500 uppercase tracking-wider mb-2">
                 Top Bug Location (preliminary — source file only)
               </div>
-              <div className="bg-yellow-950/30 border border-yellow-900/40 rounded-lg p-3">
-                <div className="font-mono text-sm text-blue-400">{live.partialPredictions[0].file}</div>
-                <div className="font-mono text-sm text-yellow-300 mt-0.5">{live.partialPredictions[0].function}()</div>
-                <div className="text-xs text-gray-500 mt-1">
+              <div className="bg-amber-50/30 border border-amber-200/40 rounded-lg p-3">
+                <div className="font-mono text-sm text-blue-700">{live.partialPredictions[0].file}</div>
+                <div className="font-mono text-sm text-amber-700 mt-0.5">{live.partialPredictions[0].function}()</div>
+                <div className="text-xs text-slate-500 mt-1">
                   Lines {live.partialPredictions[0].line_start}–{live.partialPredictions[0].line_end} ·
                   {' '}{live.partialPredictions[0].evidence_strength} confidence ·
                   {' '}source file
@@ -438,12 +521,12 @@ export default function BugAnalysisPage() {
 
       {/* ── Error ─────────────────────────────────────────────────── */}
       {error && !loading && (
-        <div className="card border-red-900/50 flex items-start gap-3">
-          <AlertCircle size={18} className="text-red-400 mt-0.5 shrink-0" />
+        <div className="card border-rose-200/50 flex items-start gap-3">
+          <AlertCircle size={18} className="text-rose-700 mt-0.5 shrink-0" />
           <div>
-            <div className="font-medium text-red-300 mb-1">Analysis failed</div>
+            <div className="font-medium text-rose-700 mb-1">Analysis failed</div>
             {error.split('\n').map((line, i) => (
-              <p key={i} className="text-sm text-red-400 leading-relaxed">{line}</p>
+              <p key={i} className="text-sm text-rose-700 leading-relaxed">{line}</p>
             ))}
           </div>
         </div>
@@ -451,6 +534,8 @@ export default function BugAnalysisPage() {
 
       {/* ── Full results dashboard ────────────────────────────────── */}
       {result && !loading && (
+        <section aria-label="Investigation results">
+        <div className="results-heading"><span><CheckCircle2 size={19} /></span><div><h2>Investigation results</h2><p>Review the locations, compare the approaches, and inspect the proposed change.</p></div></div>
         <Dashboard
           result={result}
           liveLLMStages={live.liveLLMStages}
@@ -458,6 +543,7 @@ export default function BugAnalysisPage() {
           llmProcessing={false}
           ragProcessing={false}
         />
+        </section>
       )}
     </div>
   )

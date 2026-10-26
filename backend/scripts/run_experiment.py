@@ -20,6 +20,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from evaluation.experiment_runner import ExperimentRunner
+from config.settings import settings
+from storage.database import init_db, SessionLocal, Database
 
 logging.basicConfig(
     level=logging.INFO,
@@ -30,7 +32,8 @@ logger = logging.getLogger(__name__)
 
 def main():
     parser = argparse.ArgumentParser(description="Run bug localization experiment")
-    parser.add_argument("--dataset", required=True, help="Path to bug dataset JSON")
+    parser.add_argument("--dataset", default=settings.default_dataset_path, help="Path to bug dataset JSON")
+    parser.add_argument("--repo-url", default=settings.default_repo_url, help="Default repository URL for entries without one")
     parser.add_argument(
         "--approaches",
         nargs="+",
@@ -38,8 +41,9 @@ def main():
         choices=["keyword", "structural", "llm_only", "rag_llm"],
         help="Approaches to evaluate",
     )
-    parser.add_argument("--top-k", type=int, default=5, help="Top-K predictions")
+    parser.add_argument("--top-k", type=int, default=settings.rag_top_k, help="Top-K predictions")
     parser.add_argument("--output", default="experiment_results.json", help="Output file")
+    parser.add_argument("--without-failure-logs", action="store_true", help="Issue-only ablation")
     args = parser.parse_args()
 
     if not Path(args.dataset).exists():
@@ -55,10 +59,14 @@ def main():
     results = runner.run(
         dataset_path=args.dataset,
         approaches=args.approaches,
+        default_repo_url=args.repo_url, use_failure_logs=not args.without_failure_logs,
     )
+    init_db()
+    with SessionLocal() as db:
+        Database(db).save_experiment_run(results)
 
     output_path = Path(args.output)
-    with open(output_path, "w") as f:
+    with open(output_path, "w", encoding="utf-8") as f:
         json.dump(results, f, indent=2, default=str)
 
     logger.info("Results written to: %s", output_path)

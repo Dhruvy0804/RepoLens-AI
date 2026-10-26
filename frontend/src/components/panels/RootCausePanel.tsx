@@ -21,9 +21,9 @@ export default function RootCausePanel({ explanation, result }: Props) {
   const dependencyChain    = explanation.dependency_chain ?? []
 
   return (
-    <div className="card border border-gray-700/50">
+    <div className="card border border-slate-200/50">
       <div className="card-header mb-4">
-        <AlertTriangle size={14} className="text-red-400" />
+        <AlertTriangle size={14} className="text-rose-700" />
         Root Cause Analysis
       </div>
 
@@ -31,20 +31,20 @@ export default function RootCausePanel({ explanation, result }: Props) {
 
         {/* Root Cause */}
         <div>
-          <div className="text-xs text-red-400 uppercase tracking-wider mb-2 font-semibold">Root Cause</div>
+          <div className="text-xs text-rose-700 uppercase tracking-wider mb-2 font-semibold">Root Cause</div>
           {rc && rcFile && !isTestFile ? (
-            <div className="bg-red-950/20 border border-red-900/40 rounded-lg p-3">
-              <div className="font-mono text-sm text-blue-400">{rcFile}</div>
-              <div className="font-mono text-sm text-yellow-300">{rc.function ?? ''}()</div>
-              <div className="text-xs text-gray-500 mt-0.5">
+            <div className="bg-rose-50/20 border border-rose-200/40 rounded-lg p-3">
+              <div className="font-mono text-sm text-blue-700">{rcFile}</div>
+              <div className="font-mono text-sm text-amber-700">{rc.function ?? ''}()</div>
+              <div className="text-xs text-slate-500 mt-0.5">
                 Lines {rc.line_start ?? '?'}–{rc.line_end ?? '?'}
               </div>
               {rc.explanation && (
-                <p className="text-sm text-gray-300 mt-2 leading-relaxed">{rc.explanation}</p>
+                <p className="text-sm text-slate-700 mt-2 leading-relaxed">{rc.explanation}</p>
               )}
             </div>
           ) : (
-            <div className="bg-gray-800/50 border border-gray-700 rounded-lg p-3 text-sm text-gray-400">
+            <div className="bg-slate-50/50 border border-slate-200 rounded-lg p-3 text-sm text-slate-500">
               {explanation.what_is_wrong || 'Root cause not determined'}
             </div>
           )}
@@ -53,23 +53,23 @@ export default function RootCausePanel({ explanation, result }: Props) {
         {/* Why */}
         {explanation.why_is_it_wrong && (
           <div>
-            <div className="text-xs text-orange-400 uppercase tracking-wider mb-2 font-semibold">Why</div>
-            <p className="text-sm text-gray-300 leading-relaxed">{explanation.why_is_it_wrong}</p>
+            <div className="text-xs text-orange-700 uppercase tracking-wider mb-2 font-semibold">Why</div>
+            <p className="text-sm text-slate-700 leading-relaxed">{explanation.why_is_it_wrong}</p>
           </div>
         )}
 
         {/* Expected vs Actual */}
         {(explanation.what_should_happen || explanation.what_actually_happens) && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div className="bg-green-950/20 border border-green-900/30 rounded-lg p-3">
-              <div className="text-xs text-green-400 uppercase tracking-wider mb-1 font-semibold">Expected</div>
-              <p className="text-xs text-gray-300 leading-relaxed">
+            <div className="bg-emerald-50/20 border border-emerald-200/30 rounded-lg p-3">
+              <div className="text-xs text-emerald-700 uppercase tracking-wider mb-1 font-semibold">Expected</div>
+              <p className="text-xs text-slate-700 leading-relaxed">
                 {explanation.what_should_happen || '—'}
               </p>
             </div>
-            <div className="bg-red-950/20 border border-red-900/30 rounded-lg p-3">
-              <div className="text-xs text-red-400 uppercase tracking-wider mb-1 font-semibold">Actual</div>
-              <p className="text-xs text-gray-300 leading-relaxed">
+            <div className="bg-rose-50/20 border border-rose-200/30 rounded-lg p-3">
+              <div className="text-xs text-rose-700 uppercase tracking-wider mb-1 font-semibold">Actual</div>
+              <p className="text-xs text-slate-700 leading-relaxed">
                 {explanation.what_actually_happens || '—'}
               </p>
             </div>
@@ -79,17 +79,17 @@ export default function RootCausePanel({ explanation, result }: Props) {
         {/* Dependency chain */}
         {dependencyChain.length > 0 && (
           <div>
-            <div className="text-xs text-purple-400 uppercase tracking-wider mb-2 font-semibold">
+            <div className="text-xs text-violet-700 uppercase tracking-wider mb-2 font-semibold">
               Dependency Chain
             </div>
             <div className="flex flex-wrap items-center gap-1">
               {dependencyChain.map((step, i) => (
                 <span key={i} className="flex items-center gap-1">
-                  <span className="text-xs bg-gray-800 text-gray-300 px-2 py-1 rounded font-mono">
+                  <span className="text-xs bg-slate-50 text-slate-700 px-2 py-1 rounded font-mono">
                     {String(step)}
                   </span>
                   {i < dependencyChain.length - 1 && (
-                    <ArrowRight size={12} className="text-gray-600" />
+                    <ArrowRight size={12} className="text-slate-500" />
                   )}
                 </span>
               ))}
@@ -100,7 +100,7 @@ export default function RootCausePanel({ explanation, result }: Props) {
         {/* Affected components */}
         {affectedComponents.length > 0 && (
           <div>
-            <div className="text-xs text-yellow-400 uppercase tracking-wider mb-2 font-semibold">
+            <div className="text-xs text-amber-700 uppercase tracking-wider mb-2 font-semibold">
               Affected Components
             </div>
             <div className="space-y-1.5">
@@ -109,15 +109,15 @@ export default function RootCausePanel({ explanation, result }: Props) {
                 const compFile = comp.file ?? ''
                 return (
                   <div key={i} className="flex items-start gap-2 text-xs">
-                    <Shield size={11} className="text-yellow-500 mt-0.5 shrink-0" />
+                    <Shield size={11} className="text-amber-700 mt-0.5 shrink-0" />
                     <div>
-                      <span className="font-mono text-blue-400">
+                      <span className="font-mono text-blue-700">
                         {compFile.split('/').pop() || compFile}
                       </span>
-                      <span className="text-gray-600">::</span>
-                      <span className="font-mono text-yellow-300">{comp.function ?? ''}()</span>
+                      <span className="text-slate-500">::</span>
+                      <span className="font-mono text-amber-700">{comp.function ?? ''}()</span>
                       {comp.how_affected && (
-                        <span className="text-gray-500 ml-2">{comp.how_affected}</span>
+                        <span className="text-slate-500 ml-2">{comp.how_affected}</span>
                       )}
                     </div>
                   </div>
@@ -129,24 +129,24 @@ export default function RootCausePanel({ explanation, result }: Props) {
 
         {/* Supporting test evidence */}
         {testEvidence.length > 0 && (
-          <div className="border-t border-gray-800 pt-3">
-            <div className="text-xs text-orange-400 uppercase tracking-wider mb-2 font-semibold flex items-center gap-1">
+          <div className="border-t border-slate-200 pt-3">
+            <div className="text-xs text-orange-700 uppercase tracking-wider mb-2 font-semibold flex items-center gap-1">
               <TestTube2 size={11} />
               Supporting Test Evidence
-              <span className="text-gray-600 font-normal ml-1">(test files — not root cause)</span>
+              <span className="text-slate-500 font-normal ml-1">(test files — not root cause)</span>
             </div>
             <div className="space-y-1">
               {testEvidence.map((p, i) => (
                 <div key={i} className="flex items-start gap-2 text-xs">
-                  <TestTube2 size={11} className="text-orange-400 mt-0.5 shrink-0" />
+                  <TestTube2 size={11} className="text-orange-700 mt-0.5 shrink-0" />
                   <div>
-                    <span className="font-mono text-orange-300">
+                    <span className="font-mono text-orange-700">
                       {(p.file ?? '').split('/').pop()}
                     </span>
-                    <span className="text-gray-600">::</span>
-                    <span className="font-mono text-gray-400">{p.function ?? ''}()</span>
+                    <span className="text-slate-500">::</span>
+                    <span className="font-mono text-slate-500">{p.function ?? ''}()</span>
                     {p.reason && (
-                      <p className="text-gray-600 mt-0.5">{p.reason.slice(0, 100)}</p>
+                      <p className="text-slate-500 mt-0.5">{p.reason.slice(0, 100)}</p>
                     )}
                   </div>
                 </div>
@@ -157,11 +157,11 @@ export default function RootCausePanel({ explanation, result }: Props) {
 
         {/* Downstream impact */}
         {explanation.downstream_impact && (
-          <div className="border-t border-gray-800 pt-3">
-            <div className="text-xs text-gray-500 uppercase tracking-wider mb-1 font-semibold">
+          <div className="border-t border-slate-200 pt-3">
+            <div className="text-xs text-slate-500 uppercase tracking-wider mb-1 font-semibold">
               Downstream Impact
             </div>
-            <p className="text-xs text-gray-400 leading-relaxed">{explanation.downstream_impact}</p>
+            <p className="text-xs text-slate-500 leading-relaxed">{explanation.downstream_impact}</p>
           </div>
         )}
       </div>

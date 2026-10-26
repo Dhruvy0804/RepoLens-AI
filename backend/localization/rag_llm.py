@@ -20,6 +20,7 @@ Explicitly differs from LLM-only:
   - Dependency expansion adds structural context the LLM-only approach lacks
 """
 from __future__ import annotations
+import hashlib
 import logging
 import time
 from typing import List, Dict
@@ -34,7 +35,7 @@ from core.models import (
 )
 from localization.embeddings import CodeVectorStore, RetrievedChunk
 from localization.llm_client import get_llm_client
-from localization.llm_only import _parse_and_validate_predictions, _try_extract_json, _heuristic_extract
+from localization.llm_only import _parse_and_validate_predictions, _try_extract_json
 from localization.prompts import RAG_LLM_SYSTEM, RAG_LLM_USER, PROMPT_VERSION
 from localization.file_classifier import is_source_file, is_test_file
 from config.settings import settings
@@ -42,9 +43,9 @@ from config.settings import settings
 logger = logging.getLogger(__name__)
 
 # Max chars per chunk shown to the LLM
-CHUNK_PREVIEW_CHARS = 300   # reduced from 500 — leaves more token budget for LLM response
+CHUNK_PREVIEW_CHARS = settings.rag_chunk_chars   # reduced from 500 — leaves more token budget for LLM response
 # Max chunks to send in the LLM prompt (fewer = more room for response)
-MAX_LLM_CHUNKS = 4
+MAX_LLM_CHUNKS = settings.rag_context_chunks
 
 
 def _format_retrieved_chunks(chunks: List[RetrievedChunk]) -> str:
@@ -152,11 +153,11 @@ class RAGLLMLocalizer:
         commit_hash: str,
         top_k: int = 5,
     ) -> LocalizationResult:
-        start = time.time()
+        start = time.perf_counter()
         stages: List[str] = []
 
         if self.vector_store.size == 0:
-            elapsed = (time.time() - start) * 1000
+            elapsed = (time.perf_counter() - start) * 1000
             return LocalizationResult(
                 approach=LocalizationApproach.RAG_LLM,
                 issue_id=issue_id,
@@ -166,6 +167,8 @@ class RAGLLMLocalizer:
                 status="EMPTY_RESPONSE",
                 error="Vector store is empty. Build the index first.",
                 latency_ms=elapsed,
+                raw_response=locals().get("raw_text"),
+                prompt_sha256=hashlib.sha256((RAG_LLM_SYSTEM + user_prompt).encode()).hexdigest() if "user_prompt" in locals() else None,
                 pipeline_stages=stages,
             )
 
@@ -178,7 +181,7 @@ class RAGLLMLocalizer:
             stages.append("vector_retrieval")
             logger.info("[RAG+LLM] Retrieved %d chunks (fetch_k=%d)", len(retrieved), fetch_k)
         except Exception as exc:
-            elapsed = (time.time() - start) * 1000
+            elapsed = (time.perf_counter() - start) * 1000
             return LocalizationResult(
                 approach=LocalizationApproach.RAG_LLM,
                 issue_id=issue_id,
@@ -188,6 +191,8 @@ class RAGLLMLocalizer:
                 status="API_ERROR",
                 error=f"Retrieval failed: {exc}",
                 latency_ms=elapsed,
+                raw_response=locals().get("raw_text"),
+                prompt_sha256=hashlib.sha256((RAG_LLM_SYSTEM + user_prompt).encode()).hexdigest() if "user_prompt" in locals() else None,
                 pipeline_stages=stages,
             )
 
@@ -199,21 +204,14 @@ class RAGLLMLocalizer:
             "[RAG+LLM] After filter: %d source, %d test chunks",
             len(source_retrieved), len(test_retrieved),
         )
-        # Show top-K source chunks to LLM; only include test chunks if we don't have enough
-        if len(source_retrieved) >= top_k:
-            llm_chunks = source_retrieved[:MAX_LLM_CHUNKS]
-        elif len(source_retrieved) >= 2:
-            remaining = MAX_LLM_CHUNKS - len(source_retrieved)
-            llm_chunks = source_retrieved + test_retrieved[:remaining]
-        else:
-            llm_chunks = retrieved[:MAX_LLM_CHUNKS]
+        llm_chunks = source_retrieved[:MAX_LLM_CHUNKS]
 
         # For UI display — show all originally retrieved (source + test), sorted by score
         display_retrieved = sorted(retrieved, key=lambda c: c.score, reverse=True)[:top_k * 2]
 
         # ── Step 3: Dependency expansion ─────────────────────────────────
         stages.append("dependency_expansion")
-        expanded_chunks, dep_context = _expand_with_dependencies(llm_chunks, functions)
+        expanded_chunks, dep_context = _expand_with_dependencies(llm_chunks, functions, settings.dependency_chunks)
 
         # ── Build chunk detail objects for UI display ─────────────────────
         chunk_details: List[RetrievedChunkDetail] = [
@@ -225,14 +223,14 @@ class RAGLLMLocalizer:
                 line_start=c.metadata.start_line,
                 line_end=c.metadata.end_line,
                 similarity_score=c.score,
-                code_preview=c.metadata.source_code[:300],
+                code_preview=c.metadata.source_code[:settings.rag_chunk_chars],
             )
             for c in display_retrieved
         ]
         chunk_ids = [c.metadata.chunk_id for c in display_retrieved]
 
         # ── Step 4: Format prompt ─────────────────────────────────────────
-        chunks_text = _format_retrieved_chunks(expanded_chunks)
+        chunks_text = _format_retrieved_chunks(expanded_chunks)[:settings.context_max_chars]
         context_size = len(chunks_text)
         stages.append("prompt_built")
 
@@ -249,17 +247,7 @@ class RAGLLMLocalizer:
         stages.append("llm_call")
         client = get_llm_client()
 
-        # Calculate remaining tokens for response.
-        # codellama:7b context = 4096 tokens. RAG prompt is large (~2500-3500 tokens).
-        # Keep response budget reasonable but not so large it causes truncation of the PROMPT.
-        # Rule: cap response tokens so total stays under 3800 (safety margin below 4096).
-        # Rough estimate: 1 token ≈ 3.5 chars
-        estimated_prompt_tokens = len(user_prompt) // 3
-        max_response_tokens = max(256, min(800, 3800 - estimated_prompt_tokens))
-        logger.info(
-            "[RAG+LLM] Estimated prompt tokens: %d, response budget: %d",
-            estimated_prompt_tokens, max_response_tokens,
-        )
+        max_response_tokens = settings.llm_max_tokens
 
         try:
             raw_text, usage = client.complete(
@@ -270,7 +258,7 @@ class RAGLLMLocalizer:
             )
             stages.append("llm_response_received")
         except Exception as exc:
-            elapsed = (time.time() - start) * 1000
+            elapsed = (time.perf_counter() - start) * 1000
             err_str = str(exc)
             status = "TIMEOUT" if "timeout" in err_str.lower() else "API_ERROR"
             return LocalizationResult(
@@ -287,6 +275,8 @@ class RAGLLMLocalizer:
                 latency_ms=elapsed,
                 status=status,
                 error=str(exc),
+                raw_response=locals().get("raw_text"),
+                prompt_sha256=hashlib.sha256((RAG_LLM_SYSTEM + user_prompt).encode()).hexdigest() if "user_prompt" in locals() else None,
                 pipeline_stages=stages,
                 context_size_chars=context_size,
             )
@@ -295,43 +285,30 @@ class RAGLLMLocalizer:
         stages.append("parsing")
         raw_dict = _try_extract_json(raw_text)
 
-        if raw_dict is None:
-            logger.warning("[RAG+LLM] JSON parse failed, trying heuristic extraction")
-            stages.append("heuristic_fallback")
-            heuristic_items = _heuristic_extract(raw_text, functions)
-            if heuristic_items:
-                raw_dict = {"predictions": heuristic_items}
-            else:
-                elapsed = (time.time() - start) * 1000
-                return LocalizationResult(
-                    approach=LocalizationApproach.RAG_LLM,
-                    issue_id=issue_id,
-                    repository=repo_url,
-                    commit_hash=commit_hash,
-                    predictions=[],
-                    retrieved_chunks=chunk_ids,
-                    retrieved_chunk_details=chunk_details,
-                    model=settings.llm_model,
-                    embedding_model=settings.embedding_model,
-                    prompt_version=PROMPT_VERSION,
-                    latency_ms=elapsed,
-                    status="PARSING_ERROR",
-                    error=f"LLM response could not be parsed. Preview: {raw_text[:300]}",
-                    pipeline_stages=stages,
-                    context_size_chars=context_size,
-                    token_usage=usage,
-                )
+        if not isinstance(raw_dict, dict):
+            return LocalizationResult(
+                approach=LocalizationApproach.RAG_LLM, issue_id=issue_id,
+                repository=repo_url, commit_hash=commit_hash, status="PARSING_ERROR",
+                error="Response must be a JSON object with predictions.",
+                retrieved_chunks=chunk_ids, retrieved_chunk_details=chunk_details,
+                model=settings.llm_model, embedding_model=self.vector_store.actual_model_used,
+                latency_ms=(time.perf_counter() - start) * 1000, token_usage=usage,
+                raw_response=locals().get("raw_text"),
+                prompt_sha256=hashlib.sha256((RAG_LLM_SYSTEM + user_prompt).encode()).hexdigest() if "user_prompt" in locals() else None,
+                pipeline_stages=stages, context_size_chars=context_size,
+            )
 
-        # ── Step 7: Validate predictions ──────────────────────────────────
         stages.append("validation")
-        predictions, rejected = _parse_and_validate_predictions(raw_dict, functions)
+        allowed_ids = {c.metadata.chunk_id for c in expanded_chunks}
+        allowed_functions = [u for u in functions if u.chunk_id in allowed_ids]
+        predictions, rejected = _parse_and_validate_predictions(raw_dict, allowed_functions)
 
         # Attach retrieved chunk references to each prediction
         for pred in predictions:
             pred.retrieved_chunks = chunk_ids
 
         if not predictions:
-            elapsed = (time.time() - start) * 1000
+            elapsed = (time.perf_counter() - start) * 1000
             return LocalizationResult(
                 approach=LocalizationApproach.RAG_LLM,
                 issue_id=issue_id,
@@ -343,15 +320,18 @@ class RAGLLMLocalizer:
                 model=settings.llm_model,
                 embedding_model=settings.embedding_model,
                 prompt_version=PROMPT_VERSION,
-                latency_ms=(time.time() - start) * 1000,
+                latency_ms=(time.perf_counter() - start) * 1000,
                 status="EMPTY_RESPONSE",
                 error=f"LLM returned predictions but none matched repository functions. Raw: {raw_text[:300]}",
+                raw_response=locals().get("raw_text"),
+                prompt_sha256=hashlib.sha256((RAG_LLM_SYSTEM + user_prompt).encode()).hexdigest() if "user_prompt" in locals() else None,
                 pipeline_stages=stages,
                 context_size_chars=context_size,
                 token_usage=usage,
+                rejected_predictions=rejected,
             )
 
-        elapsed = (time.time() - start) * 1000
+        elapsed = (time.perf_counter() - start) * 1000
         stages.append("complete")
         logger.info("[RAG+LLM] %d valid predictions in %.1f ms", len(predictions), elapsed)
 
@@ -372,7 +352,9 @@ class RAGLLMLocalizer:
             latency_ms=elapsed,
             token_usage=usage,
             status="SUCCESS",
-            pipeline_stages=stages,
+            raw_response=locals().get("raw_text"),
+                prompt_sha256=hashlib.sha256((RAG_LLM_SYSTEM + user_prompt).encode()).hexdigest() if "user_prompt" in locals() else None,
+                pipeline_stages=stages,
             context_size_chars=context_size,
             num_source_predictions=len(source_preds),
             num_test_predictions=len(test_preds),

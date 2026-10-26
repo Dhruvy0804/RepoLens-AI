@@ -27,3 +27,9 @@ Thumbs.db
 
 # Test output
 .pytest_cache/
+
+frontend/.env
+results/*.log
+
+backend/index_cache/
+ai-devops-report/

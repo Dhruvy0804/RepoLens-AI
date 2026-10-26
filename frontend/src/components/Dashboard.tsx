@@ -1,3 +1,4 @@
+import DevOpsPanel from './panels/DevOpsPanel'
 import type { AnalysisResult } from '../types'
 import ErrorBoundary from './ErrorBoundary'
 import RepoStatsPanel from './panels/RepoStatsPanel'
@@ -41,6 +42,8 @@ export default function Dashboard({
       <ErrorBoundary label="Issue Summary">
         <IssueSummaryCard result={result} />
       </ErrorBoundary>
+
+      <ErrorBoundary label="AI DevOps"><DevOpsPanel result={result} /></ErrorBoundary>
 
       {/* 2. Repository Statistics */}
       {result.repo_stats && (

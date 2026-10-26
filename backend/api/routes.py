@@ -5,9 +5,10 @@ from __future__ import annotations
 import json
 import logging
 import uuid
+import secrets
 from typing import List
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Header, Query
 from sqlalchemy.orm import Session
 
 from api.schemas import (
@@ -78,8 +79,8 @@ def _loc_to_detail(approach_str: str, loc: LocalizationResult | None) -> Approac
         token_usage=loc.token_usage,
         model=loc.model,
         embedding_model=loc.embedding_model,
-        num_source_predictions=loc.num_source_predictions,
-        num_test_predictions=loc.num_test_predictions,
+        num_source_predictions=len(primary_preds),
+        num_test_predictions=sum(p.is_test_file for p in loc.predictions),
         error=loc.error,
         resource_usage=loc.resource_usage,
         rejected_predictions=loc.rejected_predictions,
@@ -175,6 +176,8 @@ def _result_to_response(result: AnalysisResult) -> AnalysisResponse:
         proposed_fix=result.proposed_fix.model_dump() if result.proposed_fix else None,
         verification=result.verification.model_dump() if result.verification else None,
         error=result.error,
+        failure_evidence=result.failure_evidence, revision=result.revision,
+        regression_test=result.regression_test, telemetry=result.telemetry,
     )
 
 
@@ -186,6 +189,27 @@ def health():
     )
 
 
+def _analysis_kwargs(request: AnalyzeRequest) -> dict:
+    values = request.model_dump(exclude={"issue_description", "rag_top_k"})
+    return {**values, "issue_text": request.issue_description, "top_k": request.rag_top_k}
+
+
+@router.post("/ci/analyze", response_model=AnalysisResponse)
+def analyze_ci(request: AnalyzeRequest, authorization: str | None = Header(default=None),
+               db: Session = Depends(get_db)):
+    if not settings.ci_api_token:
+        raise HTTPException(status_code=503, detail="CI integration is disabled until CI_API_TOKEN is configured.")
+    expected = "Bearer " + settings.ci_api_token
+    if not authorization or not secrets.compare_digest(authorization, expected):
+        raise HTTPException(status_code=401, detail="Invalid CI API token.")
+    return analyze_repository(request, db)
+
+
+@router.get("/observability")
+def observability(limit: int = Query(default=50, ge=1, le=500), db: Session = Depends(get_db)):
+    return Database(db).observability(limit)
+
+
 @router.post("/repositories/analyze", response_model=AnalysisResponse)
 def analyze_repository(
     request: AnalyzeRequest,
@@ -195,12 +219,7 @@ def analyze_repository(
     Full analysis pipeline:
     Clone → Parse → Localize (4 approaches) → Explain → Fix → Verify
     """
-    result = _pipeline.analyze(
-        repo_url=request.repo_url,
-        issue_text=request.issue_description,
-        issue_id=request.issue_id,
-        run_verification=request.run_verification,
-    )
+    result = _pipeline.analyze(**_analysis_kwargs(request))
 
     try:
         database = Database(db)
@@ -231,16 +250,61 @@ def list_history(limit: int = 50, db: Session = Depends(get_db)):
 @router.get("/evaluation/summary", response_model=List[EvaluationSummaryResponse])
 def evaluation_summary(db: Session = Depends(get_db)):
     """Returns real evaluation summaries from completed experiments."""
-    return []
+    latest = Database(db).get_experiment_run()
+    return latest.get("summaries", []) if latest else []
 
 
 @router.get("/evaluation/preview", response_model=EvaluationPreviewResponse)
 def evaluation_preview(db: Session = Depends(get_db)):
     """Return the persisted illustrative metrics used before a real experiment."""
-    data = Database(db).get_evaluation_preview()
-    if data is None:
-        raise HTTPException(status_code=404, detail="Evaluation preview data is not available.")
+    return {"summaries": [], "breakdowns": {}}
+
+
+@router.get("/configuration")
+def configuration():
+    from evaluation.experiment_runner import dataset_metadata
+    from localization.prompts import PROMPT_VERSION
+    import platform
+    data = {
+        "llm_provider": settings.llm_provider, "llm_model": settings.llm_model,
+        "embedding_model": settings.embedding_model, "rag_top_k": settings.rag_top_k,
+        "default_dataset_path": settings.default_dataset_path,
+        "default_repo_url": settings.default_repo_url,
+        "prompt_version": PROMPT_VERSION, "python": platform.python_version(),
+        "platform": platform.platform(), "verification_enabled": settings.enable_docker_verification,
+        "index_cache_enabled": settings.enable_index_cache,
+        "ci_enabled": bool(settings.ci_api_token), "failure_log_max_chars": settings.failure_log_max_chars,
+    }
+    if settings.default_dataset_path:
+        try:
+            data["dataset"] = dataset_metadata(settings.default_dataset_path, settings.default_repo_url)
+        except (ValueError, OSError) as exc:
+            data["dataset_error"] = str(exc)
     return data
+
+
+@router.post("/datasets/inspect")
+def inspect_dataset(request: RunExperimentRequest):
+    from evaluation.experiment_runner import dataset_metadata
+    try:
+        return dataset_metadata(request.bug_dataset_path, request.repo_url)
+    except (ValueError, OSError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+def _experiment_response(result):
+    return ExperimentStatusResponse(
+        experiment_id=result["experiment_id"], status=result["status"],
+        total_bugs=result["total_bugs"], completed_bugs=result.get("evaluated_bugs", 0), results=result,
+    )
+
+
+@router.get("/experiments/latest", response_model=ExperimentStatusResponse)
+def latest_experiment(db: Session = Depends(get_db)):
+    result = Database(db).get_experiment_run()
+    if not result:
+        raise HTTPException(status_code=404, detail="No saved experiments.")
+    return _experiment_response(result)
 
 
 @router.post("/experiments/run", response_model=ExperimentStatusResponse)
@@ -261,21 +325,12 @@ def run_experiment(request: RunExperimentRequest, db: Session = Depends(get_db))
         results = runner.run(
             dataset_path=str(dataset_path),
             approaches=request.approaches,
-            default_repo_url=request.repo_url,
+            default_repo_url=request.repo_url, use_failure_logs=request.use_failure_logs,
         )
-        if results.get("evaluated_bugs", 0) == 0:
-            raise HTTPException(
-                status_code=422,
-                detail="No bugs were evaluated. Check that the repository is accessible and contains source files matching the dataset ground-truth paths.",
-            )
-        experiment_id = results.get("experiment_id", str(uuid.uuid4()))
-        return ExperimentStatusResponse(
-            experiment_id=experiment_id,
-            status="completed",
-            total_bugs=results.get("total_bugs", 0),
-            completed_bugs=results.get("evaluated_bugs", 0),
-            results=results,
-        )
+        Database(db).save_experiment_run(results)
+        return _experiment_response(results)
+    except (ValueError, OSError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     except Exception as exc:
         logger.error("Experiment failed: %s", exc)
         raise HTTPException(status_code=500, detail=f"Experiment failed: {exc}")
@@ -283,7 +338,7 @@ def run_experiment(request: RunExperimentRequest, db: Session = Depends(get_db))
 
 @router.get("/experiments/{experiment_id}", response_model=ExperimentStatusResponse)
 def get_experiment(experiment_id: str, db: Session = Depends(get_db)):
-    return ExperimentStatusResponse(
-        experiment_id=experiment_id,
-        status="not_found",
-    )
+    result = Database(db).get_experiment_run(experiment_id)
+    if not result:
+        raise HTTPException(status_code=404, detail="Experiment not found.")
+    return _experiment_response(result)

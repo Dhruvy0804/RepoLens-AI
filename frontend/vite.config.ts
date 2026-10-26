@@ -1,20 +1,20 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 
-export default defineConfig({
-  plugins: [react()],
-  server: {
-    port: 5173,
-    proxy: {
-      '/api': {
-        target: 'http://localhost:8000',
-        changeOrigin: true,
-        // SSE streams can take 5+ minutes with local LLMs.
-        // Set both timeouts to 10 minutes to prevent the proxy
-        // from closing the connection mid-stream.
-        timeout: 600000,
-        proxyTimeout: 600000,
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), '')
+  return {
+    plugins: [react()],
+    server: {
+      port: Number(env.FRONTEND_PORT || 5173),
+      proxy: {
+        '/api': {
+          target: env.BACKEND_URL || 'http://127.0.0.1:8000',
+          changeOrigin: true,
+          timeout: Number(env.VITE_REQUEST_TIMEOUT_MS || 1800000),
+          proxyTimeout: Number(env.VITE_REQUEST_TIMEOUT_MS || 1800000),
+        },
       },
     },
-  },
+  }
 })
