@@ -37,6 +37,7 @@ class AnalysisStatus(str, Enum):
     PENDING = "pending"
     RUNNING = "running"
     COMPLETED = "completed"
+    PARTIAL = "partial"
     FAILED = "failed"
 
 
@@ -131,7 +132,8 @@ class LocalizationResult(BaseModel):
     # Phase 2: explicit status for UI display
     status: str = "SUCCESS"   # SUCCESS | TIMEOUT | API_ERROR | PARSING_ERROR | EMPTY_RESPONSE
     pipeline_stages: List[str] = Field(default_factory=list)  # stages completed
-    context_size_chars: Optional[int] = None   # chars sent to LLM
+    context_size_chars: Optional[int] = None
+    context_coverage: dict = Field(default_factory=dict)
     num_source_predictions: int = 0
     num_test_predictions: int = 0
     # Phase 3: resource monitoring (populated by resource_monitor.run_with_resources)
@@ -240,6 +242,7 @@ class VerificationResult(BaseModel):
 # ---------------------------------------------------------------------------
 
 class AnalysisResult(BaseModel):
+    warnings: List[str] = Field(default_factory=list)
     """The complete result of one bug analysis."""
     analysis_id: str
     status: AnalysisStatus
@@ -272,6 +275,7 @@ class AnalysisResult(BaseModel):
     revision: Dict[str, Any] = Field(default_factory=dict)
     regression_test: Optional[Dict[str, Any]] = None
     telemetry: Dict[str, Any] = Field(default_factory=dict)
+    memory: Dict[str, Any] = Field(default_factory=dict)
 
 
 # ---------------------------------------------------------------------------
@@ -301,6 +305,8 @@ class EvaluationRecord(BaseModel):
     cpu_avg_percent: Optional[float] = None
     memory_peak_mb: Optional[float] = None
     test_passed: Optional[bool] = None
+    run_status: Optional[str] = None
+    evaluation_k: Optional[int] = None
 
 
 class EvaluationSummary(BaseModel):
@@ -321,4 +327,21 @@ class EvaluationSummary(BaseModel):
     avg_cpu_percent: Optional[float] = None
     peak_memory_mb: Optional[float] = None
     test_pass_rate: Optional[float] = None
+    evaluation_k: Optional[int] = None
+    top1_ci95: Optional[List[float]] = None
+    successful_runs: int = 0
+    failed_runs: int = 0
+    success_rate: Optional[float] = None
+    failure_rate: Optional[float] = None
+    prediction_coverage: Optional[float] = None
+    empty_prediction_rate: Optional[float] = None
+    status_counts: Dict[str, int] = Field(default_factory=dict)
+    median_latency_ms: Optional[float] = None
+    p95_latency_ms: Optional[float] = None
+    latency_sample_count: int = 0
+    token_sample_count: int = 0
+    total_tokens: Optional[int] = None
+    retrieval_sample_count: int = 0
+    rejected_prediction_rate: Optional[float] = None
+    warnings: List[str] = Field(default_factory=list)
     records: List[EvaluationRecord] = Field(default_factory=list)

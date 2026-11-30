@@ -3,7 +3,6 @@ LLM abstraction layer.
 Supports: openai, anthropic, ollama (via OpenAI-compatible API).
 """
 from __future__ import annotations
-import json
 import logging
 import time
 from core.telemetry import record_llm_call
@@ -62,6 +61,7 @@ class LLMClient:
         user_prompt: str,
         temperature: float = 0.0,
         max_tokens: int = 4096,
+        response_schema: Optional[dict] = None,
     ) -> tuple[str, dict]:
         """
         Call the LLM and return (response_text, usage_dict).
@@ -78,7 +78,8 @@ class LLMClient:
                     ],
                     temperature=temperature,
                     max_tokens=max_tokens,
-                    response_format={"type": "text"},
+                    response_format=({"type": "json_schema", "json_schema": {"name": "structured_response", "strict": True, "schema": response_schema}}
+                                     if response_schema and self.provider == "ollama" else {"type": "json_object"}),
                 )
                 text = response.choices[0].message.content or ""
                 # Strip reasoning traces from models like deepseek-r1
@@ -121,52 +122,23 @@ class LLMClient:
         user_prompt: str,
         temperature: float = 0.0,
         max_tokens: int = 4096,
+        response_schema: Optional[dict] = None,
     ) -> tuple[dict, dict]:
         """
         Call the LLM expecting a JSON response.
         Returns (parsed_dict, usage_dict).
         Raises ValueError if JSON cannot be parsed.
         """
-        import re, json as _json
-
-        # Only append JSON hint if prompt doesn't already end with a JSON instruction
-        if "JSON" not in user_prompt[-200:]:
-            user_prompt = user_prompt + "\n\nReturn ONLY valid JSON, no markdown."
+        from localization.json_response import extract_json_object
 
         text, usage = self.complete(
-            system_prompt,
-            user_prompt,
-            temperature=temperature,
-            max_tokens=max_tokens,
+            system_prompt, user_prompt + "\n\nReturn ONLY a valid JSON object, no markdown.",
+            temperature=temperature, max_tokens=max_tokens, response_schema=response_schema,
         )
-        clean = text.strip()
-
-        # Strip thinking/reasoning blocks first
-        clean = re.sub(r'<think>.*?</think>', '', clean, flags=re.DOTALL).strip()
-        clean = re.sub(r'<reasoning>.*?</reasoning>', '', clean, flags=re.DOTALL).strip()
-
-        # Strip markdown fences
-        if clean.startswith("```"):
-            lines = clean.split("\n")
-            clean = "\n".join(lines[1:-1] if lines and lines[-1].startswith("```") else lines[1:])
-
-        # Handle truncated JSON — try to close it
-        clean = clean.strip()
-        try:
-            return _json.loads(clean), usage
-        except _json.JSONDecodeError:
-            pass
-
-        # Try extracting a JSON object
-        brace = re.search(r'\{.*\}', clean, re.DOTALL)
-        if brace:
-            try:
-                return _json.loads(brace.group(0)), usage
-            except Exception:
-                pass
-
-        logger.error("LLM returned non-JSON (first 200 chars): %s", clean[:200])
-        raise ValueError(f"LLM response was not valid JSON. Preview: {clean[:200]}")
+        parsed = extract_json_object(text)
+        if parsed is None:
+            raise ValueError("Model response was not a complete valid JSON object.")
+        return parsed, usage
 
 
 # Singleton

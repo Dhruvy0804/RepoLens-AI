@@ -1,0 +1,58 @@
+{
+  "backend_tests_passed": 77,
+  "frontend_checks": "passed",
+  "production_build": "passed",
+  "docker_verification": "VERIFIED; 5 failing tests before, 8 passed/0 failed after a known fixture correction; not an AI-generated repair",
+  "live": {
+    "analysis": {
+      "http": 200,
+      "elapsed_seconds": 42.1,
+      "status": "completed",
+      "error": null,
+      "methods": {
+        "keyword": "SUCCESS",
+        "structural": "SUCCESS",
+        "llm_only": "EMPTY_RESPONSE",
+        "rag_llm": "SUCCESS"
+      },
+      "primary_location": [
+        [
+          "debug-me.js",
+          "Bike"
+        ]
+      ],
+      "explanation_present": true,
+      "fix_present": true,
+      "memory_reused": false,
+      "memory_matches": 0
+    },
+    "repeat_analysis": {
+      "http": 200,
+      "elapsed_seconds": 28.27,
+      "status": "completed",
+      "error": null,
+      "methods": {
+        "keyword": "SUCCESS",
+        "structural": "SUCCESS",
+        "llm_only": "EMPTY_RESPONSE",
+        "rag_llm": "SUCCESS"
+      },
+      "primary_location": [
+        [
+          "debug-me.js",
+          "Bike"
+        ]
+      ],
+      "explanation_present": true,
+      "fix_present": true,
+      "memory_reused": false,
+      "memory_matches": 1
+    },
+    "pr_review": {
+      "http": 502,
+      "elapsed_seconds": 15.25,
+      "status": null,
+      "error": "The model returned an invalid review. Please retry."
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "status": "VERIFIED",
+  "reproduction_test_before": null,
+  "reproduction_test_after": null,
+  "tests_before": [],
+  "tests_after": [],
+  "passed_before": 3,
+  "failed_before": 5,
+  "passed_after": 8,
+  "failed_after": 0,
+  "notes": "Tests ran on a temporary copy using bug-localizer-verification:smoke.",
+  "docker_used": true,
+  "regression_reproduced": null,
+  "regression_fixed": null,
+  "regressions_detected": null,
+  "commands": {
+    "suite_before": "python -m pytest -q",
+    "suite_after": "python -m pytest -q"
+  },
+  "exit_codes": {
+    "suite_before": 1,
+    "suite_after": 0
+  },
+  "outputs": {
+    "suite_before": "FF.F.F.F                                                                 [100%]\n=================================== FAILURES ===================================\n____________ TestCalculateDiscount.test_20_percent_discount_on_1000 ____________\n\nself = <tests.test_discount.TestCalculateDiscount object at 0x73ace7354d10>\n\n    def test_20_percent_discount_on_1000(self):\n        \"\"\"â‚¹1000 with 20% discount should give â‚¹800, not â‚¹200.\"\"\"\n        result = calculate_discount(1000, 20)\n>       assert result == 800.0, f\"Expected 800.0, got {result}\"\nE       AssertionError: Expected 800.0, got 200.0\nE       assert 200.0 == 800.0\n\ntests/test_discount.py:19: AssertionError\n________________ TestCalculateDiscount.test_10_percent_discount ________________\n\nself = <tests.test_discount.TestCalculateDiscount object at 0x73ace721d010>\n\n    def test_10_percent_discount(self):\n        result = calculate_discount(500, 10)\n>       assert result == 450.0, f\"Expected 450.0, got {result}\"\nE       AssertionError: Expected 450.0, got 50.0\nE       assert 50.0 == 450.0\n\ntests/test_discount.py:23: AssertionError\n___________________ TestCalculateDiscount.test_zero_discount ___________________\n\nself = <tests.test_discount.TestCalculateDiscount object at 0x73ace721d650>\n\n    def test_zero_discount(self):\n        result = calculate_discount(1000, 0)\n>       assert result == 1000.0, f\"Expected 1000.0, got {result}\"\nE       AssertionError: Expected 1000.0, got 0.0\nE       assert 0.0 == 1000.0\n\ntests/test_discount.py:31: AssertionError\n___________ TestCheckoutTotal.test_checkout_with_20_percent_discount ___________\n\nself = <tests.test_discount.TestCheckoutTotal object at 0x73ace721e890>\n\n    def test_checkout_with_20_percent_discount(self):\n        \"\"\"Cart of â‚¹1000 with 20% discount should total â‚¹800.\"\"\"\n        items = [{\"price\": 1000, \"quantity\": 1}]\n        total = calculate_total(items, 20)\n>       assert total == 800.0, f\"Expected 800.0, got {total}\"\nE       AssertionError: Expected 800.0, got 200.0\nE       assert 200.0 == 800.0\n\ntests/test_discount.py:44: AssertionError\n_________ TestCheckoutTotal.test_checkout_multiple_items_with_discount _________\n\nself = <tests.test_discount.TestCheckoutTotal object at 0x73ace721ca50>\n\n    def test_checkout_multiple_items_with_discount(self):\n        items = [\n            {\"price\": 400, \"quantity\": 1},\n            {\"price\": 600, \"quantity\": 1},\n        ]\n        total = calculate_total(items, 10)\n>       assert total == 900.0, f\"Expected 900.0, got {total}\"\nE       AssertionError: Expected 900.0, got 100.0\nE       assert 100.0 == 900.0\n\ntests/test_discount.py:57: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_discount.py::TestCalculateDiscount::test_20_percent_discount_on_1000\nFAILED tests/test_discount.py::TestCalculateDiscount::test_10_percent_discount\nFAILED tests/test_discount.py::TestCalculateDiscount::test_zero_discount - As...\nFAILED tests/test_discount.py::TestCheckoutTotal::test_checkout_with_20_percent_discount\nFAILED tests/test_discount.py::TestCheckoutTotal::test_checkout_multiple_items_with_discount\n5 failed, 3 passed in 0.79s\n\n",
+    "suite_after": "........                                                                 [100%]\n8 passed in 0.51s\n\n"
+  }
+}

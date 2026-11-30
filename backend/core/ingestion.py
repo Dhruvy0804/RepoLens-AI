@@ -11,6 +11,8 @@ import re
 import shutil
 import subprocess
 import time
+import threading
+import uuid
 from pathlib import Path
 from typing import List, Optional
 
@@ -20,6 +22,9 @@ from git import Repo, GitCommandError
 from config.settings import settings
 
 logger = logging.getLogger(__name__)
+
+# shortcut: serializes cache access within one server process; add a process lock before deploying multiple workers.
+_repository_cache_lock = threading.Lock()
 
 # Directories to always exclude from scanning
 IGNORED_DIRS = {
@@ -33,6 +38,7 @@ LANGUAGE_EXTENSIONS: dict[str, list[str]] = {
     "python": [".py"],
     "javascript": [".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx"],
     "typescript": [".ts", ".tsx"],
+    "html": [".html", ".htm"],
     "java": [".java"],
     "go": [".go"],
     "rust": [".rs"],
@@ -56,7 +62,7 @@ def run_git(*args: str, cwd: Optional[str] = None) -> str:
         )
         return result.stdout
     except subprocess.TimeoutExpired as exc:
-        raise ValueError(f"Git operation timed out after {settings.clone_timeout_seconds} seconds.") from exc
+        raise ValueError(f"Git operation timed out after {settings.clone_timeout_seconds} seconds. Check the connection or increase CLONE_TIMEOUT_SECONDS in backend/.env; repositories with large assets can take longer to download.") from exc
     except subprocess.CalledProcessError as exc:
         raise GitCommandError(command, exc.returncode, stderr=exc.stderr, stdout=exc.stdout) from exc
 
@@ -76,6 +82,7 @@ def _detect_language(repo_path: Path) -> str:
         for ext in [".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx"]
     )
     counts["javascript"] = js_count
+    counts["html"] = sum(len(list(repo_path.rglob(f"*{ext}"))) for ext in LANGUAGE_EXTENSIONS["html"])
     counts["java"] = len(list(repo_path.rglob("*.java")))
     counts["go"] = len(list(repo_path.rglob("*.go")))
     counts["rust"] = len(list(repo_path.rglob("*.rs")))
@@ -115,7 +122,7 @@ def clone_repository(url: str, commit: Optional[str] = None) -> tuple[str, str]:
         raise ValueError("commit_hash must be a full 40-character Git SHA.")
 
     # Create unique directory per clone
-    repo_id = hashlib.md5(f"{url}{time.time()}".encode()).hexdigest()[:12]
+    repo_id = uuid.uuid4().hex[:12]
     target = settings.workspace_path / repo_id
 
     if target.exists():
@@ -124,7 +131,25 @@ def clone_repository(url: str, commit: Optional[str] = None) -> tuple[str, str]:
 
     logger.info("Cloning %s → %s", url, target)
     try:
-        run_git("clone", "--depth=1", "--", url, str(target))
+        if settings.enable_repository_cache:
+            cache_root = settings.workspace_path / ".repo-cache"
+            cache_root.mkdir(exist_ok=True)
+            cache = cache_root / hashlib.sha256(url.lower().removesuffix(".git").encode()).hexdigest()
+            with _repository_cache_lock:
+                if not cache.exists():
+                    try:
+                        run_git("clone", "--bare", "--depth=1", "--", url, str(cache))
+                    except Exception:
+                        shutil.rmtree(cache, ignore_errors=True)
+                        raise
+                else:
+                    run_git("fetch", "--depth=1", "origin", "+HEAD:refs/heads/repolens-snapshot", cwd=str(cache))
+                    run_git("symbolic-ref", "HEAD", "refs/heads/repolens-snapshot", cwd=str(cache))
+                # Independent object files prevent a later cache refresh from changing this checkout.
+                run_git("clone", "--no-hardlinks", "--", str(cache), str(target))
+                run_git("remote", "set-url", "origin", url, cwd=str(target))
+        else:
+            run_git("clone", "--depth=1", "--", url, str(target))
         with Repo(str(target)) as repo:
             if commit and repo.head.commit.hexsha != commit:
                 run_git("fetch", "--depth=1", "origin", commit, cwd=str(target))
@@ -156,7 +181,7 @@ def scan_source_files(
 
     # javascript covers both JS and TS files
     if language == "mixed":
-        extensions = LANGUAGE_EXTENSIONS["python"] + LANGUAGE_EXTENSIONS["javascript"]
+        extensions = LANGUAGE_EXTENSIONS["python"] + LANGUAGE_EXTENSIONS["javascript"] + LANGUAGE_EXTENSIONS["html"]
     elif language == "javascript":
         extensions = [".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx"]
     else:

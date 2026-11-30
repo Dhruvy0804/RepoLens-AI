@@ -10,7 +10,7 @@ from typing import List, Optional, Generator
 
 from sqlalchemy import (
     create_engine, Column, String, Text, DateTime, Float, Boolean,
-    Integer, JSON
+    Integer, JSON, func
 )
 from sqlalchemy.orm import declarative_base, Session, sessionmaker
 
@@ -101,6 +101,32 @@ class Database:
     def __init__(self, db: Session):
         self.db = db
 
+    def memory_candidates(self, repo_key: str, limit: int) -> List[dict]:
+        rows = (self.db.query(AnalysisRow)
+                .filter(func.lower(AnalysisRow.repo_url).in_([repo_key, repo_key + ".git", repo_key + "/"]),
+                        AnalysisRow.status.in_(["completed", "partial"]))
+                .order_by(AnalysisRow.timestamp.desc()).limit(limit).all())
+        results = []
+        for row in rows:
+            try:
+                value = json.loads(row.result_json or "{}")
+                if value.get("primary_predictions") and not value.get("memory", {}).get("reused"):
+                    results.append(value)
+            except (ValueError, TypeError):
+                logger.warning("Skipping unreadable memory %s", row.id)
+        return results
+
+    def memory_evaluation(self, limit: int) -> dict:
+        from evaluation.memory_metrics import summarize_memory_usage
+        rows = self.db.query(AnalysisRow).order_by(AnalysisRow.timestamp.desc()).limit(limit).all()
+        analyses = []
+        for row in rows:
+            try:
+                analyses.append(json.loads(row.result_json or "{}"))
+            except (ValueError, TypeError):
+                continue
+        return {**summarize_memory_usage(analyses, self.get_analysis), "history_limit": limit}
+
     def save_experiment_run(self, result: dict) -> None:
         row = self.db.get(ExperimentRunRow, result["experiment_id"])
         if row is None:
@@ -173,6 +199,19 @@ class Database:
         if not row or not row.result_json:
             return None
         return json.loads(row.result_json)
+
+    def clear_history(self) -> dict:
+        """Delete saved investigations and their fixes in one transaction."""
+        try:
+            fixes = (self.db.query(FixRow)
+                     .filter(FixRow.analysis_id.in_(self.db.query(AnalysisRow.id)))
+                     .delete(synchronize_session=False))
+            analyses = self.db.query(AnalysisRow).delete(synchronize_session=False)
+            self.db.commit()
+            return {"deleted_analyses": analyses, "deleted_fixes": fixes}
+        except Exception:
+            self.db.rollback()
+            raise
 
     def list_analyses(self, limit: int = 50) -> List[dict]:
         """List recent analyses (summary only)."""

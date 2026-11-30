@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from api.schemas import (
     AnalyzeRequest,
+    PRReviewRequest,
     AnalysisResponse,
     ApproachResultSummary,
     ApproachResultDetail,
@@ -35,6 +36,23 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 _pipeline = BugLocalizerPipeline()
+
+
+@router.post("/pull-requests/review")
+def review_pr(request: PRReviewRequest):
+    from core.pr_review import review_pull_request, ReviewOutputError
+    from pydantic import ValidationError
+    try:
+        return review_pull_request(request.pr_url, request.instructions)
+    except ReviewOutputError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except ValidationError as exc:
+        raise HTTPException(status_code=502, detail="The model returned an invalid review. Please retry.") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("Pull request review failed")
+        raise HTTPException(status_code=502, detail="PR review failed. Check GitHub access, Git connectivity and the configured model, then retry.") from exc
 
 
 def _loc_to_detail(approach_str: str, loc: LocalizationResult | None) -> ApproachResultDetail:
@@ -75,7 +93,7 @@ def _loc_to_detail(approach_str: str, loc: LocalizationResult | None) -> Approac
         top5_predictions=top5,
         retrieved_chunk_details=chunk_details,
         pipeline_stages=loc.pipeline_stages,
-        context_size_chars=loc.context_size_chars,
+        context_size_chars=loc.context_size_chars, context_coverage=loc.context_coverage,
         token_usage=loc.token_usage,
         model=loc.model,
         embedding_model=loc.embedding_model,
@@ -177,7 +195,7 @@ def _result_to_response(result: AnalysisResult) -> AnalysisResponse:
         verification=result.verification.model_dump() if result.verification else None,
         error=result.error,
         failure_evidence=result.failure_evidence, revision=result.revision,
-        regression_test=result.regression_test, telemetry=result.telemetry,
+        regression_test=result.regression_test, telemetry=result.telemetry, memory=result.memory, warnings=result.warnings,
     )
 
 
@@ -219,7 +237,7 @@ def analyze_repository(
     Full analysis pipeline:
     Clone → Parse → Localize (4 approaches) → Explain → Fix → Verify
     """
-    result = _pipeline.analyze(**_analysis_kwargs(request))
+    result = _pipeline.analyze(**_analysis_kwargs(request), memory_store=Database(db))
 
     try:
         database = Database(db)
@@ -247,11 +265,25 @@ def list_history(limit: int = 50, db: Session = Depends(get_db)):
     return [HistoryItem(**row) for row in rows]
 
 
+@router.delete("/history")
+def clear_history(db: Session = Depends(get_db)):
+    try:
+        return Database(db).clear_history()
+    except Exception:
+        logger.exception("Failed to clear analysis history")
+        raise HTTPException(status_code=500, detail="History could not be cleared. Please try again.")
+
+
 @router.get("/evaluation/summary", response_model=List[EvaluationSummaryResponse])
 def evaluation_summary(db: Session = Depends(get_db)):
     """Returns real evaluation summaries from completed experiments."""
     latest = Database(db).get_experiment_run()
     return latest.get("summaries", []) if latest else []
+
+
+@router.get("/evaluation/memory")
+def memory_evaluation(limit: int = Query(default=200, ge=1, le=2000), db: Session = Depends(get_db)):
+    return Database(db).memory_evaluation(limit)
 
 
 @router.get("/evaluation/preview", response_model=EvaluationPreviewResponse)
@@ -273,6 +305,7 @@ def configuration():
         "prompt_version": PROMPT_VERSION, "python": platform.python_version(),
         "platform": platform.platform(), "verification_enabled": settings.enable_docker_verification,
         "index_cache_enabled": settings.enable_index_cache,
+        "repository_memory_enabled": settings.enable_repository_memory,
         "ci_enabled": bool(settings.ci_api_token), "failure_log_max_chars": settings.failure_log_max_chars,
     }
     if settings.default_dataset_path:

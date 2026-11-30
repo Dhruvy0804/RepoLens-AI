@@ -5,11 +5,15 @@ Falls back gracefully if tree-sitter is unavailable.
 """
 from __future__ import annotations
 import ast
+import hashlib
+import threading
+from collections import OrderedDict
 import logging
 import re
 from pathlib import Path
 from typing import List, Optional
 
+from config.settings import settings
 from core.models import FunctionUnit
 
 logger = logging.getLogger(__name__)
@@ -41,7 +45,7 @@ class PythonASTParser:
             logger.warning("Syntax error in %s: %s", file_path, exc)
             return []
 
-        relative_path = str(file_path.relative_to(repo_root))
+        relative_path = file_path.relative_to(repo_root).as_posix()
         source_lines = source.splitlines()
         imports = self._extract_imports(tree)
         units: List[FunctionUnit] = []
@@ -147,7 +151,11 @@ class PythonASTParser:
 class MultiFileParser:
     """Parses an entire repository and resolves cross-file call relationships."""
 
+    _file_cache = OrderedDict()
+    _cache_lock = threading.Lock()
+
     def __init__(self, language: str = "python"):
+        self.cache_stats = {"parsed_files": 0, "reused_files": 0}
         self.language = language
         self._python_parser = PythonASTParser()
         self._js_parser: Optional[object] = None
@@ -162,13 +170,36 @@ class MultiFileParser:
         """Parse all source files and return indexed FunctionUnits."""
         all_units: List[FunctionUnit] = []
         for file_path in source_files:
+            key = None
+            try:
+                if settings.enable_repository_cache and file_path.stat().st_size <= 512 * 1024:
+                    key = (file_path.relative_to(repo_root).as_posix(), hashlib.sha256(file_path.read_bytes()).hexdigest())
+            except OSError:
+                pass
+            with self._cache_lock:
+                previous = self._file_cache.get(key) if key else None
+                if previous is not None:
+                    self._file_cache.move_to_end(key)
+                    all_units.extend(u.model_copy(deep=True) for u in previous)
+                    self.cache_stats["reused_files"] += 1
+                    continue
+            self.cache_stats["parsed_files"] += 1
             if file_path.suffix == ".py":
                 units = self._python_parser.parse_file(file_path, repo_root)
             elif file_path.suffix in (".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx"):
                 units = self._get_js_parser().parse_file(file_path, repo_root)
+            elif file_path.suffix in (".html", ".htm"):
+                from core.html_parser import parse_inline_javascript
+                units = parse_inline_javascript(file_path, repo_root, self._get_js_parser())
             else:
                 logger.warning("No parser for language: %s", self.language)
                 units = []
+            if key and units:
+                with self._cache_lock:
+                    self._file_cache[key] = [u.model_copy(deep=True) for u in units]
+                    self._file_cache.move_to_end(key)
+                    while len(self._file_cache) > 256:
+                        self._file_cache.popitem(last=False)
             all_units.extend(units)
 
         # Cross-file call resolution

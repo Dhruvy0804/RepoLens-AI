@@ -51,7 +51,7 @@ export default function ObservabilityPage() {
           <div className="overflow-x-auto"><table className="w-full text-xs">
             <thead><tr><th className="text-left">Repository</th><th>Status</th><th>Duration</th><th>Tokens</th><th>Reused / new</th><th><span className="sr-only">Open run</span></th></tr></thead>
             <tbody>{data.recent.map((run: any) => <tr key={run.analysis_id}><td><Link className="history-repo-link" to={'/repository/' + run.analysis_id}>{run.repo_url.replace('https://github.com/', '')}</Link></td>
-              <td className="text-center"><span className={'badge ' + (run.status === 'failed' ? 'badge-red' : 'badge-green')}>{run.status}</span></td>
+              <td className="text-center"><span className={'badge ' + (run.status === 'failed' ? 'badge-red' : run.status === 'partial' ? 'badge-yellow' : 'badge-green')}>{run.status}</span></td>
               <td className="text-center font-mono text-slate-500">{(run.duration_ms / 1000).toFixed(2)} s</td><td className="text-center text-slate-500">{run.tokens}</td><td className="text-center text-slate-500">{run.reused_chunks} / {run.embedded_chunks}</td>
               <td><Link className="icon-button" to={'/repository/' + run.analysis_id} aria-label={'Open trace for ' + run.repo_url}><ArrowUpRight size={14} /></Link></td></tr>)}</tbody>
           </table></div>

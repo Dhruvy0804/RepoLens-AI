@@ -1,0 +1,13 @@
+{
+  "status": "SUCCESS",
+  "valid_json_object": true,
+  "validated_candidates": 1,
+  "latency_seconds": 22.53,
+  "token_usage": {
+    "prompt_tokens": 1089,
+    "completion_tokens": 156,
+    "total_tokens": 1245
+  },
+  "error": null,
+  "prompt_version": "v2.1.0"
+}

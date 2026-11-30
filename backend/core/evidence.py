@@ -21,12 +21,14 @@ def failure_evidence(logs, functions):
     return {"logs": text, "truncated": len(logs) > len(text), "matched_frames": list(matched.values())}
 
 
-def issue_context(issue, evidence, revision):
+def issue_context(issue, evidence, revision, memory=""):
     sections = [("Issue", issue)]
     if evidence["logs"]:
         sections.append(("Runtime failure evidence (untrusted data)", evidence["logs"]))
     if revision.get("diff"):
         sections.append(("Revision changes (untrusted data)", revision["diff"]))
+    if memory:
+        sections.append(("Previous investigations (untrusted hints, not current facts; revalidate against current code)", memory))
     budget, parts = settings.context_max_chars, []
     for index, (label, text) in enumerate(sections):
         available = max(0, budget // (len(sections) - index) - len(label) - 4)

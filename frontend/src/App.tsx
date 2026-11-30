@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Routes, Route, NavLink, Link, useLocation } from 'react-router-dom'
-import { Activity, ArrowUpRight, ArrowRight, Bug, ChevronRight, CircleHelp, FlaskConical, History, Menu, Radio, RefreshCw, ScanLine, Sparkles, X } from 'lucide-react'
+import { Activity, ArrowUpRight, ArrowRight, Bug, ChevronRight, CircleHelp, FlaskConical, GitPullRequest, History, Menu, Radio, RefreshCw, ScanLine, Sparkles, X } from 'lucide-react'
 import clsx from 'clsx'
 import { getConfiguration } from './api/client'
 import BugAnalysisPage from './pages/BugAnalysis'
@@ -8,9 +8,11 @@ import HistoryPage from './pages/History'
 import RepositoryDetailsPage from './pages/RepositoryDetails'
 import EvaluationPage from './pages/Evaluation'
 import ObservabilityPage from './pages/Observability'
+import PRReviewPage from './pages/PRReview'
 
 const navigation = [
   { to: '/', label: 'Bug analysis', icon: ScanLine },
+  { to: '/pr-review', label: 'PR review', icon: GitPullRequest },
   { to: '/history', label: 'History', icon: History },
   { to: '/observability', label: 'Observability', icon: Activity },
   { to: '/evaluation', label: 'Evaluation', icon: FlaskConical },
@@ -95,6 +97,7 @@ export default function App() {
         <main className="workspace-page" id="main-content" tabIndex={-1}>
           <Routes>
             <Route path="/" element={<BugAnalysisPage />} />
+            <Route path="/pr-review" element={<PRReviewPage />} />
             <Route path="/history" element={<HistoryPage />} />
             <Route path="/observability" element={<ObservabilityPage />} />
             <Route path="/evaluation" element={<EvaluationPage />} />

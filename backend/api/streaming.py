@@ -25,8 +25,9 @@ async def analyze_stream(request: AnalyzeRequest):
 
         def run():
             try:
-                result = _pipeline.analyze(**_analysis_kwargs(request), on_progress=progress)
                 with SessionLocal() as db:
+                    result = _pipeline.analyze(**_analysis_kwargs(request), on_progress=progress,
+                                               memory_store=Database(db))
                     Database(db).save_analysis(result.analysis_id, result.model_dump(mode="json"))
                 payload = _result_to_response(result).model_dump(mode="json")
                 loop.call_soon_threadsafe(events.put_nowait, ("completed", {"result": payload}))

@@ -18,7 +18,7 @@ from core.context import clean_context
 from core.ingestion import clone_repository, scan_source_files
 from core.models import LocalizationApproach, LocalizationResult
 from core.parser import MultiFileParser
-from evaluation.metrics import EvaluationEngine
+from evaluation.metrics import EvaluationEngine, ranked_predictions
 from localization import KeywordSearchLocalizer, StructuralAnalysisLocalizer, LLMOnlyLocalizer, RAGLLMLocalizer
 from localization.embeddings import CodeVectorStore
 from localization.file_classifier import is_source_file
@@ -46,8 +46,20 @@ class BugEntry:
     failure_logs: str = ""
 
 
+def _clean_dataset_path(path: str) -> str:
+    path = path.strip()
+    if len(path) >= 2 and path[0] in ("\"", "'") and path[-1] == path[0]:
+        path = path[1:-1]
+    if not path:
+        raise ValueError("Enter the path to a labelled bug dataset JSON file.")
+    return path
+
+
 def load_bug_dataset(path: str, default_repo_url: Optional[str] = None) -> list[BugEntry]:
+    path = _clean_dataset_path(path)
     raw = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    if isinstance(raw, dict) and ("analysis_id" in raw or "primary_predictions" in raw):
+        raise ValueError("This file is an exported analysis, not an evaluation dataset. Provide a JSON array of bug reports with independently confirmed ground_truth_file and ground_truth_function. To try the bundled example, use local_smoke_dataset.json.")
     if not isinstance(raw, list) or not raw:
         raise ValueError("Dataset must be a non-empty JSON array.")
     entries, seen = [], set()
@@ -80,6 +92,7 @@ def load_bug_dataset(path: str, default_repo_url: Optional[str] = None) -> list[
 
 
 def dataset_metadata(path: str, default_repo_url: str = "") -> dict:
+    path = _clean_dataset_path(path)
     entries = load_bug_dataset(path, default_repo_url)
     return {
         "name": Path(path).stem, "path": path, "total": len(entries),
@@ -97,11 +110,16 @@ class ExperimentRunner:
         self._engine = EvaluationEngine()
 
     def run(self, dataset_path: str, approaches=None, default_repo_url=None, use_failure_logs=True) -> dict:
+        dataset_path = _clean_dataset_path(dataset_path)
         approaches = list(dict.fromkeys(approaches if approaches is not None else [a.value for a in LocalizationApproach]))
         if not approaches or any(a not in {v.value for v in LocalizationApproach} for a in approaches):
             raise ValueError("Select one or more valid localization approaches.")
         dataset_bytes = Path(dataset_path).read_bytes()
         dataset = load_bug_dataset(dataset_path, default_repo_url)
+        input_counts = Counter((bug.repo_path or bug.repo_url, bug.commit_hash, bug.source_sha256,
+                                " ".join(bug.issue_description.lower().split()),
+                                bug.failure_logs if use_failure_logs else "") for bug in dataset)
+        duplicate_inputs = sum(count-1 for count in input_counts.values())
         repositories, preparation_errors, rag, index_builds = {}, {}, {}, []
         records = {a: [] for a in approaches}
         runs, failures, repository_info = [], [], []
@@ -122,6 +140,7 @@ class ExperimentRunner:
             "dataset": json.loads(dataset_bytes.decode("utf-8-sig")), "top_k": self.top_k,
             "llm_provider": settings.llm_provider, "llm_model": settings.llm_model,
             "embedding_model": settings.embedding_model, "prompt_version": PROMPT_VERSION,
+            "metrics_version": "2.0", "repository_memory": False,
             "use_failure_logs": use_failure_logs, "temperature": 0, "llm_max_tokens": settings.llm_max_tokens,
             "context_max_chars": settings.context_max_chars,
             "code_sample_max_functions": settings.code_sample_max_functions,
@@ -186,9 +205,10 @@ class ExperimentRunner:
                     raise ValueError("Source SHA256 differs from this entry's pinned snapshot.")
                 # Coverage validation never selects the context supplied to a model.
                 expected = bug.ground_truth_file.replace("\\", "/").removeprefix("./")
-                if not any(u.file_path.replace("\\", "/") == expected
-                           and bug.ground_truth_function in (u.function_name, u.qualified_name) for u in functions):
-                    raise ValueError("Dataset target is not a parsed source function at this snapshot.")
+                targets = [u for u in functions if u.file_path.replace("\\", "/") == expected
+                           and bug.ground_truth_function in (u.function_name, u.qualified_name)]
+                if len(targets) != 1:
+                    raise ValueError("Dataset target must identify exactly one parsed source function at this snapshot; use Class.method for ambiguous names.")
             except Exception as exc:
                 preparation_error = str(exc)
             for approach in approaches:
@@ -207,7 +227,10 @@ class ExperimentRunner:
                             "latency_ms": (time.perf_counter() - index_start) * 1000, "chunks": store.size,
                             "cache": store.cache_stats,
                         })
+                    call_start = time.perf_counter()
                     loc, resources = run_with_resources(self._run_approach, approach, bug, functions, commit, rag.get(key))
+                    if loc.latency_ms is None:
+                        loc.latency_ms = (time.perf_counter() - call_start) * 1000
                     loc.resource_usage = resources
                 except Exception as exc:
                     loc = LocalizationResult(
@@ -216,8 +239,7 @@ class ExperimentRunner:
                         status="PREPARATION_ERROR" if preparation_error else "API_ERROR",
                         error=str(exc), latency_ms=(time.perf_counter() - call_start) * 1000,
                     )
-                predictions = [p.model_copy(update={"rank": i}) for i, p in enumerate(
-                    (p for p in loc.predictions if not p.is_test_file), 1)][:self.top_k]
+                predictions = ranked_predictions(loc.predictions, self.top_k) if loc.status == "SUCCESS" else []
                 loc.predictions = predictions
                 record = self._engine.evaluate_single(
                     bug_id=bug.bug_id, approach=loc.approach, predictions=predictions,
@@ -229,6 +251,7 @@ class ExperimentRunner:
                     token_count=(loc.token_usage or {}).get("total_tokens"),
                     cpu_avg_percent=(loc.resource_usage or {}).get("cpu_avg_percent"),
                     memory_peak_mb=(loc.resource_usage or {}).get("memory_rss_mb_peak"),
+                    run_status=loc.status, top_k=self.top_k,
                 )
                 records[approach].append(record)
                 runs.append(loc.model_dump(mode="json"))
@@ -244,6 +267,8 @@ class ExperimentRunner:
         summaries = [self._engine.summarize(LocalizationApproach(a), records[a]) for a in approaches]
         successful = sum(r["status"] == "SUCCESS" for r in runs)
         interpretation = [f"{len(failures)} bug/approach pairs missed the correct top-1 location, including execution failures."]
+        if duplicate_inputs:
+            interpretation.append(f"{duplicate_inputs} duplicate-input cases have distinct IDs; they remain in counts but are not independent evidence.")
         if "llm_only" in records and "rag_llm" in records:
             pairs = list(zip(records["llm_only"], records["rag_llm"]))
             wins = sum(r.top1_correct and not l.top1_correct for l, r in pairs)
@@ -255,6 +280,8 @@ class ExperimentRunner:
             "status": "failed" if successful == 0 else "partial" if successful < len(runs) else "completed",
             "total_bugs": len(dataset), "evaluated_bugs": len(dataset), "approaches_run": approaches,
             "configuration": configuration, "repositories": repository_info,
+            "dataset_quality": {"unique_inputs": len(input_counts), "duplicate_input_cases": duplicate_inputs,
+                                "note": "Confidence intervals assume independent cases; bugs from one repository may be correlated."},
             "summaries": [s.model_dump(mode="json") for s in summaries],
             "comparison": self._engine.compare_approaches(summaries),
             "breakdowns": {d: {

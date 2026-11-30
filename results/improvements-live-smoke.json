@@ -1,0 +1,1775 @@
+{
+  "started": "2026-11-30T18:44:05",
+  "checks": [
+    {
+      "url": "http://127.0.0.1:5173/pr-review",
+      "http": 200
+    },
+    {
+      "url": "http://127.0.0.1:8000/api/health",
+      "http": 200
+    },
+    {
+      "url": "http://127.0.0.1:11434/api/tags",
+      "http": 200
+    }
+  ],
+  "analysis": {
+    "http": 200,
+    "elapsed_seconds": 259.85,
+    "result": {
+      "warnings": [],
+      "analysis_id": "808c67b0-4ddb-4294-ad51-b15472cd003e",
+      "status": "completed",
+      "repo_url": "https://github.com/CodeYourFuture/debugging-js-exercises",
+      "commit_hash": "eb17089abd48818fe565476e8bd43d944ffa0107",
+      "detected_language": "javascript",
+      "issue_description": "Constructing a bicycle with a colour argument raises ReferenceError: color is not defined. The supplied colour should be stored on the instance. For yellow, the colour property should be yellow.",
+      "timestamp": "2026-11-30T13:14:06.216548+00:00",
+      "repo_stats": {
+        "repo_url": "https://github.com/CodeYourFuture/debugging-js-exercises",
+        "commit_hash": "eb17089abd48818fe565476e8bd43d944ffa0107",
+        "detected_language": "javascript",
+        "total_files": 6,
+        "source_files": 6,
+        "test_files": 0,
+        "total_functions": 10,
+        "total_classes": 0,
+        "total_dependencies": 17,
+        "code_chunks": 10,
+        "indexed_chunks": 10,
+        "languages": {
+          ".html": 3,
+          ".js": 3
+        }
+      },
+      "approach_summaries": [
+        {
+          "approach": "keyword",
+          "top_prediction_file": "debug-me.js",
+          "top_prediction_function": "Bike",
+          "top_prediction_rank": 1,
+          "evidence_strength": "High",
+          "latency_ms": 0.8345999958692119,
+          "error": null
+        },
+        {
+          "approach": "structural",
+          "top_prediction_file": "debug-me.js",
+          "top_prediction_function": "Bike",
+          "top_prediction_rank": 1,
+          "evidence_strength": "High",
+          "latency_ms": 0.8739999902900308,
+          "error": null
+        },
+        {
+          "approach": "llm_only",
+          "top_prediction_file": "debug-me.js",
+          "top_prediction_function": "Bike",
+          "top_prediction_rank": 1,
+          "evidence_strength": "Low",
+          "latency_ms": 50382.38010001078,
+          "error": null
+        },
+        {
+          "approach": "rag_llm",
+          "top_prediction_file": "debug-me.js",
+          "top_prediction_function": "Bike",
+          "top_prediction_rank": 1,
+          "evidence_strength": "High",
+          "latency_ms": 64100.07179999957,
+          "error": null
+        }
+      ],
+      "approach_details": [
+        {
+          "approach": "keyword",
+          "status": "SUCCESS",
+          "latency_ms": 0.8345999958692119,
+          "top_prediction_file": "debug-me.js",
+          "top_prediction_function": "Bike",
+          "top_prediction_rank": 1,
+          "evidence_strength": "High",
+          "top5_predictions": [
+            {
+              "rank": 1,
+              "file": "debug-me.js",
+              "function": "Bike",
+              "class_name": null,
+              "line_start": 1,
+              "line_end": 3,
+              "reason": "Matched keywords: colour, color. Score: 2.0.",
+              "evidence_strength": "High",
+              "source_code": "function Bike( colour ){\n  this.colour = color;\n}",
+              "retrieved_chunks": [],
+              "is_test_file": false,
+              "candidate_type": "primary",
+              "confidence": null
+            }
+          ],
+          "retrieved_chunk_details": [],
+          "pipeline_stages": [],
+          "context_size_chars": null,
+          "context_coverage": {},
+          "token_usage": null,
+          "model": null,
+          "embedding_model": null,
+          "num_source_predictions": 1,
+          "num_test_predictions": 0,
+          "error": null,
+          "resource_usage": {
+            "cpu_avg_percent": 0.0,
+            "cpu_peak_percent": 0.0,
+            "memory_rss_mb_start": 121.5,
+            "memory_rss_mb_peak": 121.5,
+            "memory_delta_mb": 0.0,
+            "gpu_utilization": "N/A \u2013 no GPU monitoring dependency installed",
+            "measurement_note": "CPU sampled every 200 ms (process-level). Memory = peak RSS during call. GPU not monitored."
+          },
+          "rejected_predictions": []
+        },
+        {
+          "approach": "structural",
+          "status": "SUCCESS",
+          "latency_ms": 0.8739999902900308,
+          "top_prediction_file": "debug-me.js",
+          "top_prediction_function": "Bike",
+          "top_prediction_rank": 1,
+          "evidence_strength": "High",
+          "top5_predictions": [
+            {
+              "rank": 1,
+              "file": "debug-me.js",
+              "function": "Bike",
+              "class_name": null,
+              "line_start": 1,
+              "line_end": 3,
+              "reason": "Structural analysis: direct match. Keyword score: 2.0. Called by: ['Bike']. Calls: ['Bike'].",
+              "evidence_strength": "High",
+              "source_code": "function Bike( colour ){\n  this.colour = color;\n}",
+              "retrieved_chunks": [],
+              "is_test_file": false,
+              "candidate_type": "primary",
+              "confidence": null
+            }
+          ],
+          "retrieved_chunk_details": [],
+          "pipeline_stages": [],
+          "context_size_chars": null,
+          "context_coverage": {},
+          "token_usage": null,
+          "model": null,
+          "embedding_model": null,
+          "num_source_predictions": 1,
+          "num_test_predictions": 0,
+          "error": null,
+          "resource_usage": {
+            "cpu_avg_percent": 0.0,
+            "cpu_peak_percent": 0.0,
+            "memory_rss_mb_start": 121.5,
+            "memory_rss_mb_peak": 121.5,
+            "memory_delta_mb": 0.0,
+            "gpu_utilization": "N/A \u2013 no GPU monitoring dependency installed",
+            "measurement_note": "CPU sampled every 200 ms (process-level). Memory = peak RSS during call. GPU not monitored."
+          },
+          "rejected_predictions": []
+        },
+        {
+          "approach": "llm_only",
+          "status": "SUCCESS",
+          "latency_ms": 50382.38010001078,
+          "top_prediction_file": "debug-me.js",
+          "top_prediction_function": "Bike",
+          "top_prediction_rank": 1,
+          "evidence_strength": "Low",
+          "top5_predictions": [
+            {
+              "rank": 1,
+              "file": "debug-me.js",
+              "function": "Bike",
+              "class_name": null,
+              "line_start": 1,
+              "line_end": 3,
+              "reason": "The 'color' argument is not being used correctly in the Bike constructor, leading to a ReferenceError when trying to access the 'color' property of an instance of Bike.",
+              "evidence_strength": "Low",
+              "source_code": "function Bike( colour ){\n  this.colour = color;\n}",
+              "retrieved_chunks": [],
+              "is_test_file": false,
+              "candidate_type": "primary",
+              "confidence": null
+            }
+          ],
+          "retrieved_chunk_details": [],
+          "pipeline_stages": [
+            "context_selection",
+            "prompt_built",
+            "llm_response_received",
+            "parsing",
+            "validation",
+            "complete"
+          ],
+          "context_size_chars": 1534,
+          "context_coverage": {
+            "available_functions": 10,
+            "included_functions": 10,
+            "omitted_functions": 0
+          },
+          "token_usage": {
+            "prompt_tokens": 1226,
+            "completion_tokens": 84,
+            "total_tokens": 1310
+          },
+          "model": "codellama:7b",
+          "embedding_model": null,
+          "num_source_predictions": 1,
+          "num_test_predictions": 0,
+          "error": null,
+          "resource_usage": {
+            "cpu_avg_percent": 2.2,
+            "cpu_peak_percent": 92.4,
+            "memory_rss_mb_start": 124.3,
+            "memory_rss_mb_peak": 132.3,
+            "memory_delta_mb": 8.0,
+            "gpu_utilization": "N/A \u2013 no GPU monitoring dependency installed",
+            "measurement_note": "CPU sampled every 200 ms (process-level). Memory = peak RSS during call. GPU not monitored."
+          },
+          "rejected_predictions": []
+        },
+        {
+          "approach": "rag_llm",
+          "status": "SUCCESS",
+          "latency_ms": 64100.07179999957,
+          "top_prediction_file": "debug-me.js",
+          "top_prediction_function": "Bike",
+          "top_prediction_rank": 1,
+          "evidence_strength": "High",
+          "top5_predictions": [
+            {
+              "rank": 1,
+              "file": "debug-me.js",
+              "function": "Bike",
+              "class_name": null,
+              "line_start": 1,
+              "line_end": 3,
+              "reason": "The root cause of this bug is the incorrect use of the 'color' argument in the Bike constructor.",
+              "evidence_strength": "High",
+              "source_code": "function Bike( colour ){\n  this.colour = color;\n}",
+              "retrieved_chunks": [
+                "debug-me.js::Bike::1",
+                "homework.js::addCitrusFruit::54",
+                "homework.js::Circle::3",
+                "homework.js::delay::29",
+                "homework.js::logRandom::37",
+                "homework.js::generateRandom::33",
+                "index.js::outer::3",
+                "homework.js::square::46",
+                "homework.js::removeFirstAndLast::63",
+                "index.js::multiply::6"
+              ],
+              "is_test_file": false,
+              "candidate_type": "primary",
+              "confidence": null
+            }
+          ],
+          "retrieved_chunk_details": [
+            {
+              "chunk_id": "debug-me.js::Bike::1",
+              "file": "debug-me.js",
+              "function": "Bike",
+              "class_name": null,
+              "line_start": 1,
+              "line_end": 3,
+              "similarity_score": 0.7403054237365723,
+              "code_preview": "function Bike( colour ){\n  this.colour = color;\n}"
+            },
+            {
+              "chunk_id": "homework.js::addCitrusFruit::54",
+              "file": "homework.js",
+              "function": "addCitrusFruit",
+              "class_name": null,
+              "line_start": 54,
+              "line_end": 61,
+              "similarity_score": 0.5744858980178833,
+              "code_preview": "function addCitrusFruit( arr ){\n  var citrus = [ 'lemon', 'orange', 'grapefruit' ];\n\n  citrus.forEach( function( fruit){\n    arr.push( fruit );\n  })\n  return arr;\n}"
+            },
+            {
+              "chunk_id": "homework.js::Circle::3",
+              "file": "homework.js",
+              "function": "Circle",
+              "class_name": null,
+              "line_start": 3,
+              "line_end": 5,
+              "similarity_score": 0.5533415079116821,
+              "code_preview": "function Circle( diameter ){\n  this.diameter = diameter;\n}"
+            },
+            {
+              "chunk_id": "homework.js::delay::29",
+              "file": "homework.js",
+              "function": "delay",
+              "class_name": null,
+              "line_start": 29,
+              "line_end": 31,
+              "similarity_score": 0.5452945232391357,
+              "code_preview": "function delay( callback ){\n    setTimeout( callback, 2000 );\n}"
+            },
+            {
+              "chunk_id": "homework.js::logRandom::37",
+              "file": "homework.js",
+              "function": "logRandom",
+              "class_name": null,
+              "line_start": 37,
+              "line_end": 39,
+              "similarity_score": 0.5263245105743408,
+              "code_preview": "function logRandom(randomNumber){\n  console.log( 'my random number is: ' + randomNumber );\n}"
+            },
+            {
+              "chunk_id": "homework.js::generateRandom::33",
+              "file": "homework.js",
+              "function": "generateRandom",
+              "class_name": null,
+              "line_start": 33,
+              "line_end": 35,
+              "similarity_score": 0.5238785147666931,
+              "code_preview": "function generateRandom(){\n    const randomNumber = Math.round( Math.random() * 10);\n}"
+            },
+            {
+              "chunk_id": "index.js::outer::3",
+              "file": "index.js",
+              "function": "outer",
+              "class_name": null,
+              "line_start": 3,
+              "line_end": 13,
+              "similarity_score": 0.5029812455177307,
+              "code_preview": "function outer( value ){\n  const increased = value + 2;\n\n  function multiply(z){\n    const output = z * y;\n\n    return output;\n  }\n\n  return multiply(increased);\n}"
+            },
+            {
+              "chunk_id": "homework.js::square::46",
+              "file": "homework.js",
+              "function": "square",
+              "class_name": null,
+              "line_start": 46,
+              "line_end": 52,
+              "similarity_score": 0.5010879039764404,
+              "code_preview": "function square( arr ){\n  for( var i = 0; i < arr.length; i++ ){\n    arr[ i ] = arr[ i ] * arr[ i ];\n  }\n\n  return arr;\n}"
+            },
+            {
+              "chunk_id": "homework.js::removeFirstAndLast::63",
+              "file": "homework.js",
+              "function": "removeFirstAndLast",
+              "class_name": null,
+              "line_start": 63,
+              "line_end": 67,
+              "similarity_score": 0.4899188280105591,
+              "code_preview": "function removeFirstAndLast( arr ){\n  const mid = arr.splice( 1, arr.length - 2 );\n\n  return mid;\n}"
+            },
+            {
+              "chunk_id": "index.js::multiply::6",
+              "file": "index.js",
+              "function": "multiply",
+              "class_name": null,
+              "line_start": 6,
+              "line_end": 10,
+              "similarity_score": 0.4806167483329773,
+              "code_preview": "  function multiply(z){\n    const output = z * y;\n\n    return output;\n  }"
+            }
+          ],
+          "pipeline_stages": [
+            "issue_embedding",
+            "vector_retrieval",
+            "metadata_filtering",
+            "dependency_expansion",
+            "prompt_built",
+            "llm_call",
+            "llm_response_received",
+            "parsing",
+            "validation",
+            "complete"
+          ],
+          "context_size_chars": 884,
+          "context_coverage": {},
+          "token_usage": {
+            "prompt_tokens": 960,
+            "completion_tokens": 159,
+            "total_tokens": 1119
+          },
+          "model": "codellama:7b",
+          "embedding_model": "nomic-embed-text",
+          "num_source_predictions": 1,
+          "num_test_predictions": 0,
+          "error": null,
+          "resource_usage": {
+            "cpu_avg_percent": 2.5,
+            "cpu_peak_percent": 107.2,
+            "memory_rss_mb_start": 100.2,
+            "memory_rss_mb_peak": 100.5,
+            "memory_delta_mb": 0.3,
+            "gpu_utilization": "N/A \u2013 no GPU monitoring dependency installed",
+            "measurement_note": "CPU sampled every 200 ms (process-level). Memory = peak RSS during call. GPU not monitored."
+          },
+          "rejected_predictions": []
+        }
+      ],
+      "primary_predictions": [
+        {
+          "rank": 1,
+          "file": "debug-me.js",
+          "function": "Bike",
+          "class_name": null,
+          "line_start": 1,
+          "line_end": 3,
+          "reason": "Matched keywords: colour, color. Score: 2.0.",
+          "evidence_strength": "High",
+          "source_code": "function Bike( colour ){\n  this.colour = color;\n}",
+          "retrieved_chunks": [],
+          "is_test_file": false,
+          "candidate_type": "primary",
+          "confidence": null
+        }
+      ],
+      "keyword_predictions": [
+        {
+          "rank": 1,
+          "file": "debug-me.js",
+          "function": "Bike",
+          "class_name": null,
+          "line_start": 1,
+          "line_end": 3,
+          "reason": "Matched keywords: colour, color. Score: 2.0.",
+          "evidence_strength": "High",
+          "source_code": "function Bike( colour ){\n  this.colour = color;\n}",
+          "retrieved_chunks": [],
+          "is_test_file": false,
+          "candidate_type": "primary",
+          "confidence": null
+        }
+      ],
+      "structural_predictions": [
+        {
+          "rank": 1,
+          "file": "debug-me.js",
+          "function": "Bike",
+          "class_name": null,
+          "line_start": 1,
+          "line_end": 3,
+          "reason": "Structural analysis: direct match. Keyword score: 2.0. Called by: ['Bike']. Calls: ['Bike'].",
+          "evidence_strength": "High",
+          "source_code": "function Bike( colour ){\n  this.colour = color;\n}",
+          "retrieved_chunks": [],
+          "is_test_file": false,
+          "candidate_type": "primary",
+          "confidence": null
+        }
+      ],
+      "llm_only_predictions": [
+        {
+          "rank": 1,
+          "file": "debug-me.js",
+          "function": "Bike",
+          "class_name": null,
+          "line_start": 1,
+          "line_end": 3,
+          "reason": "The 'color' argument is not being used correctly in the Bike constructor, leading to a ReferenceError when trying to access the 'color' property of an instance of Bike.",
+          "evidence_strength": "Low",
+          "source_code": "function Bike( colour ){\n  this.colour = color;\n}",
+          "retrieved_chunks": [],
+          "is_test_file": false,
+          "candidate_type": "primary",
+          "confidence": null
+        }
+      ],
+      "rag_llm_predictions": [
+        {
+          "rank": 1,
+          "file": "debug-me.js",
+          "function": "Bike",
+          "class_name": null,
+          "line_start": 1,
+          "line_end": 3,
+          "reason": "The root cause of this bug is the incorrect use of the 'color' argument in the Bike constructor.",
+          "evidence_strength": "High",
+          "source_code": "function Bike( colour ){\n  this.colour = color;\n}",
+          "retrieved_chunks": [
+            "debug-me.js::Bike::1",
+            "homework.js::addCitrusFruit::54",
+            "homework.js::Circle::3",
+            "homework.js::delay::29",
+            "homework.js::logRandom::37",
+            "homework.js::generateRandom::33",
+            "index.js::outer::3",
+            "homework.js::square::46",
+            "homework.js::removeFirstAndLast::63",
+            "index.js::multiply::6"
+          ],
+          "is_test_file": false,
+          "candidate_type": "primary",
+          "confidence": null
+        }
+      ],
+      "rag_retrieved_chunks": [
+        {
+          "chunk_id": "debug-me.js::Bike::1",
+          "file": "debug-me.js",
+          "function": "Bike",
+          "class_name": null,
+          "line_start": 1,
+          "line_end": 3,
+          "similarity_score": 0.7403054237365723,
+          "code_preview": "function Bike( colour ){\n  this.colour = color;\n}"
+        },
+        {
+          "chunk_id": "homework.js::addCitrusFruit::54",
+          "file": "homework.js",
+          "function": "addCitrusFruit",
+          "class_name": null,
+          "line_start": 54,
+          "line_end": 61,
+          "similarity_score": 0.5744858980178833,
+          "code_preview": "function addCitrusFruit( arr ){\n  var citrus = [ 'lemon', 'orange', 'grapefruit' ];\n\n  citrus.forEach( function( fruit){\n    arr.push( fruit );\n  })\n  return arr;\n}"
+        },
+        {
+          "chunk_id": "homework.js::Circle::3",
+          "file": "homework.js",
+          "function": "Circle",
+          "class_name": null,
+          "line_start": 3,
+          "line_end": 5,
+          "similarity_score": 0.5533415079116821,
+          "code_preview": "function Circle( diameter ){\n  this.diameter = diameter;\n}"
+        },
+        {
+          "chunk_id": "homework.js::delay::29",
+          "file": "homework.js",
+          "function": "delay",
+          "class_name": null,
+          "line_start": 29,
+          "line_end": 31,
+          "similarity_score": 0.5452945232391357,
+          "code_preview": "function delay( callback ){\n    setTimeout( callback, 2000 );\n}"
+        },
+        {
+          "chunk_id": "homework.js::logRandom::37",
+          "file": "homework.js",
+          "function": "logRandom",
+          "class_name": null,
+          "line_start": 37,
+          "line_end": 39,
+          "similarity_score": 0.5263245105743408,
+          "code_preview": "function logRandom(randomNumber){\n  console.log( 'my random number is: ' + randomNumber );\n}"
+        },
+        {
+          "chunk_id": "homework.js::generateRandom::33",
+          "file": "homework.js",
+          "function": "generateRandom",
+          "class_name": null,
+          "line_start": 33,
+          "line_end": 35,
+          "similarity_score": 0.5238785147666931,
+          "code_preview": "function generateRandom(){\n    const randomNumber = Math.round( Math.random() * 10);\n}"
+        },
+        {
+          "chunk_id": "index.js::outer::3",
+          "file": "index.js",
+          "function": "outer",
+          "class_name": null,
+          "line_start": 3,
+          "line_end": 13,
+          "similarity_score": 0.5029812455177307,
+          "code_preview": "function outer( value ){\n  const increased = value + 2;\n\n  function multiply(z){\n    const output = z * y;\n\n    return output;\n  }\n\n  return multiply(increased);\n}"
+        },
+        {
+          "chunk_id": "homework.js::square::46",
+          "file": "homework.js",
+          "function": "square",
+          "class_name": null,
+          "line_start": 46,
+          "line_end": 52,
+          "similarity_score": 0.5010879039764404,
+          "code_preview": "function square( arr ){\n  for( var i = 0; i < arr.length; i++ ){\n    arr[ i ] = arr[ i ] * arr[ i ];\n  }\n\n  return arr;\n}"
+        },
+        {
+          "chunk_id": "homework.js::removeFirstAndLast::63",
+          "file": "homework.js",
+          "function": "removeFirstAndLast",
+          "class_name": null,
+          "line_start": 63,
+          "line_end": 67,
+          "similarity_score": 0.4899188280105591,
+          "code_preview": "function removeFirstAndLast( arr ){\n  const mid = arr.splice( 1, arr.length - 2 );\n\n  return mid;\n}"
+        },
+        {
+          "chunk_id": "index.js::multiply::6",
+          "file": "index.js",
+          "function": "multiply",
+          "class_name": null,
+          "line_start": 6,
+          "line_end": 10,
+          "similarity_score": 0.4806167483329773,
+          "code_preview": "  function multiply(z){\n    const output = z * y;\n\n    return output;\n  }"
+        }
+      ],
+      "bug_explanation": {
+        "what_is_wrong": "The 'color' argument in the Bike constructor is not being used correctly.",
+        "why_is_it_wrong": "The 'color' argument is being assigned to the 'this.colour' property, but it should be stored on the instance as a property of its own.",
+        "what_should_happen": "The 'color' argument should be used to set the value of the 'this.colour' property, and the supplied color should be stored on the instance as a property of its own.",
+        "what_actually_happens": "Instead, the 'color' argument is being assigned to the 'this.colour' property, which results in an error when trying to access the 'this.colour' property later.",
+        "downstream_impact": "This bug can cause issues with the functionality of the program as a whole, as it prevents the correct initialization of the bicycle object.",
+        "root_cause": {
+          "file": "debug-me.js",
+          "function": "Bike",
+          "line_start": 1,
+          "line_end": 3,
+          "explanation": "The root cause of this bug is the incorrect use of the 'color' argument in the Bike constructor."
+        },
+        "affected_components": [
+          {
+            "file": "debug-me.js",
+            "function": "Bike",
+            "how_affected": "The 'this.colour' property is not being set correctly, which results in an error when trying to access it later."
+          }
+        ],
+        "dependency_chain": [
+          "Constructing a bicycle with a color argument raises ReferenceError: color is not defined. The supplied color should be stored on the instance as a property of its own."
+        ]
+      },
+      "proposed_fix": {
+        "file": "debug-me.js",
+        "function": "Bike",
+        "current_code": "function Bike( colour ){\n  this.colour = color;\n}",
+        "proposed_code": "function Bike(color) { this.color = color; }",
+        "diff": "--- a/debug-me.js [current]\n+++ b/debug-me.js [proposed]\n@@ -1,3 +1 @@\n-function Bike( colour ){\n-  this.colour = color;\n-}+function Bike(color) { this.color = color; }",
+        "minimal_change_description": "Changed 'this.colour' to 'this.color' in the constructor function.",
+        "why_this_fixes": "The bug was caused by the incorrect use of the 'color' argument in the Bike constructor, which was assigning it to the wrong property on the instance. By changing 'this.colour' to 'this.color', we are now storing the supplied color as a property of its own on the instance, which fixes the bug.",
+        "what_changed": [
+          "line 1: this.colour -> this.color"
+        ],
+        "why_safe": "This change is safe because it only modifies the constructor function and does not introduce any new dependencies or side effects.",
+        "potential_side_effects": "None",
+        "is_minimal": true
+      },
+      "verification": null,
+      "error": null,
+      "failure_evidence": {
+        "logs": "",
+        "truncated": false,
+        "matched_frames": []
+      },
+      "revision": {
+        "repo_url": "https://github.com/CodeYourFuture/debugging-js-exercises",
+        "requested_commit": null,
+        "base_commit": null,
+        "pr_number": null,
+        "head_commit": "eb17089abd48818fe565476e8bd43d944ffa0107",
+        "changed_files": [],
+        "changed_functions": [],
+        "affected_callers": [],
+        "diff": "",
+        "diff_truncated": false
+      },
+      "regression_test": null,
+      "telemetry": {
+        "analysis_id": "808c67b0-4ddb-4294-ad51-b15472cd003e",
+        "duration_ms": 259019.719,
+        "stages": [
+          {
+            "stage": "revision",
+            "started_at": "2026-11-30T13:14:06.216548+00:00",
+            "status": "completed",
+            "resources": {
+              "cpu_avg_percent": 0.0,
+              "cpu_peak_percent": 0.0,
+              "memory_rss_mb_start": 115.4,
+              "memory_rss_mb_peak": 115.5,
+              "memory_delta_mb": 0.1,
+              "gpu_utilization": "N/A \u2013 no GPU monitoring dependency installed",
+              "measurement_note": "CPU sampled every 200 ms (process-level). Memory = peak RSS during call. GPU not monitored."
+            },
+            "duration_ms": 1.206
+          },
+          {
+            "stage": "cloning",
+            "started_at": "2026-11-30T13:14:06.221635+00:00",
+            "status": "completed",
+            "resources": {
+              "cpu_avg_percent": 9.0,
+              "cpu_peak_percent": 77.0,
+              "memory_rss_mb_start": 115.5,
+              "memory_rss_mb_peak": 115.7,
+              "memory_delta_mb": 0.2,
+              "gpu_utilization": "N/A \u2013 no GPU monitoring dependency installed",
+              "measurement_note": "CPU sampled every 200 ms (process-level). Memory = peak RSS during call. GPU not monitored."
+            },
+            "duration_ms": 2204.059
+          },
+          {
+            "stage": "parsing",
+            "started_at": "2026-11-30T13:14:08.423134+00:00",
+            "status": "completed",
+            "resources": {
+              "cpu_avg_percent": 30.8,
+              "cpu_peak_percent": 61.6,
+              "memory_rss_mb_start": 115.7,
+              "memory_rss_mb_peak": 121.1,
+              "memory_delta_mb": 5.4,
+              "gpu_utilization": "N/A \u2013 no GPU monitoring dependency installed",
+              "measurement_note": "CPU sampled every 200 ms (process-level). Memory = peak RSS during call. GPU not monitored."
+            },
+            "duration_ms": 356.427
+          },
+          {
+            "stage": "change_analysis",
+            "started_at": "2026-11-30T13:14:08.783108+00:00",
+            "status": "completed",
+            "resources": {
+              "cpu_avg_percent": 0.0,
+              "cpu_peak_percent": 0.0,
+              "memory_rss_mb_start": 121.1,
+              "memory_rss_mb_peak": 121.1,
+              "memory_delta_mb": 0.0,
+              "gpu_utilization": "N/A \u2013 no GPU monitoring dependency installed",
+              "measurement_note": "CPU sampled every 200 ms (process-level). Memory = peak RSS during call. GPU not monitored."
+            },
+            "duration_ms": 0.853
+          },
+          {
+            "stage": "memory_lookup",
+            "started_at": "2026-11-30T13:14:08.784081+00:00",
+            "status": "completed",
+            "resources": {
+              "cpu_avg_percent": 0.0,
+              "cpu_peak_percent": 0.0,
+              "memory_rss_mb_start": 121.1,
+              "memory_rss_mb_peak": 121.5,
+              "memory_delta_mb": 0.4,
+              "gpu_utilization": "N/A \u2013 no GPU monitoring dependency installed",
+              "measurement_note": "CPU sampled every 200 ms (process-level). Memory = peak RSS during call. GPU not monitored."
+            },
+            "duration_ms": 11.839
+          },
+          {
+            "stage": "keyword",
+            "started_at": "2026-11-30T13:14:08.798354+00:00",
+            "status": "completed",
+            "resources": {
+              "cpu_avg_percent": 0.0,
+              "cpu_peak_percent": 0.0,
+              "memory_rss_mb_start": 121.5,
+              "memory_rss_mb_peak": 121.5,
+              "memory_delta_mb": 0.0,
+              "gpu_utilization": "N/A \u2013 no GPU monitoring dependency installed",
+              "measurement_note": "CPU sampled every 200 ms (process-level). Memory = peak RSS during call. GPU not monitored."
+            },
+            "duration_ms": 1.989
+          },
+          {
+            "stage": "structural",
+            "started_at": "2026-11-30T13:14:08.802197+00:00",
+            "status": "completed",
+            "resources": {
+              "cpu_avg_percent": 0.0,
+              "cpu_peak_percent": 0.0,
+              "memory_rss_mb_start": 121.5,
+              "memory_rss_mb_peak": 121.5,
+              "memory_delta_mb": 0.0,
+              "gpu_utilization": "N/A \u2013 no GPU monitoring dependency installed",
+              "measurement_note": "CPU sampled every 200 ms (process-level). Memory = peak RSS during call. GPU not monitored."
+            },
+            "duration_ms": 1.705
+          },
+          {
+            "stage": "embedding",
+            "started_at": "2026-11-30T13:14:08.802858+00:00",
+            "status": "completed",
+            "resources": {
+              "cpu_avg_percent": 11.9,
+              "cpu_peak_percent": 92.8,
+              "memory_rss_mb_start": 121.5,
+              "memory_rss_mb_peak": 124.3,
+              "memory_delta_mb": 2.8,
+              "gpu_utilization": "N/A \u2013 no GPU monitoring dependency installed",
+              "measurement_note": "CPU sampled every 200 ms (process-level). Memory = peak RSS during call. GPU not monitored."
+            },
+            "duration_ms": 2444.087
+          },
+          {
+            "stage": "llm_only",
+            "started_at": "2026-11-30T13:14:11.249105+00:00",
+            "status": "completed",
+            "resources": {
+              "cpu_avg_percent": 2.2,
+              "cpu_peak_percent": 92.4,
+              "memory_rss_mb_start": 124.3,
+              "memory_rss_mb_peak": 132.3,
+              "memory_delta_mb": 8.0,
+              "gpu_utilization": "N/A \u2013 no GPU monitoring dependency installed",
+              "measurement_note": "CPU sampled every 200 ms (process-level). Memory = peak RSS during call. GPU not monitored."
+            },
+            "duration_ms": 50383.889
+          },
+          {
+            "stage": "rag_llm",
+            "started_at": "2026-11-30T13:15:01.634113+00:00",
+            "status": "completed",
+            "resources": {
+              "cpu_avg_percent": 2.5,
+              "cpu_peak_percent": 107.2,
+              "memory_rss_mb_start": 100.2,
+              "memory_rss_mb_peak": 100.5,
+              "memory_delta_mb": 0.3,
+              "gpu_utilization": "N/A \u2013 no GPU monitoring dependency installed",
+              "measurement_note": "CPU sampled every 200 ms (process-level). Memory = peak RSS during call. GPU not monitored."
+            },
+            "duration_ms": 64103.082
+          },
+          {
+            "stage": "explanation",
+            "started_at": "2026-11-30T13:16:05.739387+00:00",
+            "status": "completed",
+            "resources": {
+              "cpu_avg_percent": 0.7,
+              "cpu_peak_percent": 15.4,
+              "memory_rss_mb_start": 25.3,
+              "memory_rss_mb_peak": 27.6,
+              "memory_delta_mb": 2.3,
+              "gpu_utilization": "N/A \u2013 no GPU monitoring dependency installed",
+              "measurement_note": "CPU sampled every 200 ms (process-level). Memory = peak RSS during call. GPU not monitored."
+            },
+            "duration_ms": 94189.862
+          },
+          {
+            "stage": "fix",
+            "started_at": "2026-11-30T13:17:39.931995+00:00",
+            "status": "completed",
+            "resources": {
+              "cpu_avg_percent": 0.6,
+              "cpu_peak_percent": 7.7,
+              "memory_rss_mb_start": 15.3,
+              "memory_rss_mb_peak": 18.3,
+              "memory_delta_mb": 3.0,
+              "gpu_utilization": "N/A \u2013 no GPU monitoring dependency installed",
+              "measurement_note": "CPU sampled every 200 ms (process-level). Memory = peak RSS during call. GPU not monitored."
+            },
+            "duration_ms": 45301.811
+          }
+        ],
+        "localization_tokens": 2429,
+        "llm_calls": [
+          {
+            "provider": "ollama",
+            "model": "codellama:7b",
+            "duration_ms": 49177.99579999701,
+            "usage": {
+              "prompt_tokens": 1226,
+              "completion_tokens": 84,
+              "total_tokens": 1310
+            },
+            "error": null
+          },
+          {
+            "provider": "ollama",
+            "model": "codellama:7b",
+            "duration_ms": 56161.4111999952,
+            "usage": {
+              "prompt_tokens": 960,
+              "completion_tokens": 159,
+              "total_tokens": 1119
+            },
+            "error": null
+          },
+          {
+            "provider": "ollama",
+            "model": "codellama:7b",
+            "duration_ms": 94182.11930000689,
+            "usage": {
+              "prompt_tokens": 535,
+              "completion_tokens": 401,
+              "total_tokens": 936
+            },
+            "error": null
+          },
+          {
+            "provider": "ollama",
+            "model": "codellama:7b",
+            "duration_ms": 45290.04330000316,
+            "usage": {
+              "prompt_tokens": 521,
+              "completion_tokens": 201,
+              "total_tokens": 722
+            },
+            "error": null
+          }
+        ],
+        "total_llm_tokens": 4087,
+        "index_cache": {
+          "enabled": true,
+          "total_chunks": 10,
+          "reused_chunks": 10,
+          "embedded_chunks": 0,
+          "backend": "ollama/nomic-embed-text",
+          "model": "nomic-embed-text",
+          "duration_ms": 2440.741,
+          "note": null
+        },
+        "resource_scope": "Backend process only; external model servers and GPUs excluded."
+      },
+      "memory": {
+        "enabled": true,
+        "reused": false,
+        "matches": [
+          {
+            "reuse_reasons": [
+              "Model or settings changed",
+              "Previous methods did not all succeed: llm_only"
+            ],
+            "analysis_id": "2ad71d61-785e-4403-9698-67cebc90f9e8",
+            "timestamp": "2026-11-30T12:41:35.490506+00:00",
+            "commit_hash": "eb17089abd48818fe565476e8bd43d944ffa0107",
+            "issue": "Constructing a bicycle with a colour argument raises ReferenceError: color is not defined. The supplied colour should be stored on the instance. For yellow, the colour property should be yellow.",
+            "similarity": 1.0,
+            "locations": [
+              {
+                "file": "debug-me.js",
+                "function": "Bike",
+                "code_status": "unchanged"
+              }
+            ],
+            "root_cause": "The root cause of this bug is the incorrect use of the 'color' argument in the Bike constructor.",
+            "verification_status": "NOT_RUN",
+            "evidence": "unconfirmed"
+          }
+        ],
+        "note": "Related history was found, but reuse checks require a fresh analysis.",
+        "snapshot": {
+          "commit_hash": "eb17089abd48818fe565476e8bd43d944ffa0107",
+          "source_hash": "12b95e50255dcad25151f78f7849785322df182ac946dfe1e494af4606b90167",
+          "context_hash": "ac28e6d4f9b34fca440ab8c0dcd8c657561016a55f826db40d904ad7af22ce9c",
+          "settings_hash": "18f9ad18aab186c3d3d38ccc14ecd4618ed07694369004aaa0070a4198c26c19",
+          "function_hashes": {
+            "debug-me.js::Bike": "03b1ee68c32e3e482c3dd01c4f34fa4948ae4c0e378feda7569d6d5e68e533d5",
+            "homework.js::Circle": "a6f1336ee70c6d859d6aa4215cc121a6fc6c7e0ffa3889c376ec6a38667a5e13",
+            "homework.js::delay": "a333e469e8d3f7c0621a2215ef13b0ddac95df6bf0f1e97e2e62fe95a2cebe45",
+            "homework.js::generateRandom": "c96c36dceca04f3ffd45f9eb290dadd2642f32166ccc8903b5094a2b42e17ca6",
+            "homework.js::logRandom": "66b057ec17c949c3b90e319e15f46dc46e22826f7b7f3bb600655b6426c04c45",
+            "homework.js::square": "d6a2fb1f434bf63ddde7170640d70874f8f22c75d752216c3df267b2ad629329",
+            "homework.js::addCitrusFruit": "5f91ec84063e36559a5c0f124fb894e3907df55297d6600f16a80f4ed58db613",
+            "homework.js::removeFirstAndLast": "1bb593e13b8b1843037b913cc408d8d82be7c65a25d2663530674c16b6bf03b8",
+            "index.js::outer": "f0216d657d2037d09115780d71608cd9bcc8fcf1484258f0f1a08917823915f1",
+            "index.js::multiply": "b2e8fee216195de0bf87687b148c82ed4d5a4c5816be31d82e8d4a957a885c39"
+          }
+        }
+      }
+    }
+  },
+  "repeat_analysis": {
+    "http": 200,
+    "elapsed_seconds": 3.92,
+    "result": {
+      "warnings": [],
+      "analysis_id": "3d0743a6-c0a8-4dc8-badd-dd7ec215396a",
+      "status": "completed",
+      "repo_url": "https://github.com/CodeYourFuture/debugging-js-exercises",
+      "commit_hash": "eb17089abd48818fe565476e8bd43d944ffa0107",
+      "detected_language": "javascript",
+      "issue_description": "Constructing a bicycle with a colour argument raises ReferenceError: color is not defined. The supplied colour should be stored on the instance. For yellow, the colour property should be yellow.",
+      "timestamp": "2026-11-30T13:18:25.558373+00:00",
+      "repo_stats": {
+        "repo_url": "https://github.com/CodeYourFuture/debugging-js-exercises",
+        "commit_hash": "eb17089abd48818fe565476e8bd43d944ffa0107",
+        "detected_language": "javascript",
+        "total_files": 6,
+        "source_files": 6,
+        "test_files": 0,
+        "total_functions": 10,
+        "total_classes": 0,
+        "total_dependencies": 17,
+        "code_chunks": 10,
+        "indexed_chunks": 0,
+        "languages": {
+          ".html": 3,
+          ".js": 3
+        }
+      },
+      "approach_summaries": [
+        {
+          "approach": "keyword",
+          "top_prediction_file": "debug-me.js",
+          "top_prediction_function": "Bike",
+          "top_prediction_rank": 1,
+          "evidence_strength": "High",
+          "latency_ms": 0.0,
+          "error": null
+        },
+        {
+          "approach": "structural",
+          "top_prediction_file": "debug-me.js",
+          "top_prediction_function": "Bike",
+          "top_prediction_rank": 1,
+          "evidence_strength": "High",
+          "latency_ms": 0.0,
+          "error": null
+        },
+        {
+          "approach": "llm_only",
+          "top_prediction_file": "debug-me.js",
+          "top_prediction_function": "Bike",
+          "top_prediction_rank": 1,
+          "evidence_strength": "Low",
+          "latency_ms": 0.0,
+          "error": null
+        },
+        {
+          "approach": "rag_llm",
+          "top_prediction_file": "debug-me.js",
+          "top_prediction_function": "Bike",
+          "top_prediction_rank": 1,
+          "evidence_strength": "High",
+          "latency_ms": 0.0,
+          "error": null
+        }
+      ],
+      "approach_details": [
+        {
+          "approach": "keyword",
+          "status": "SUCCESS",
+          "latency_ms": 0.0,
+          "top_prediction_file": "debug-me.js",
+          "top_prediction_function": "Bike",
+          "top_prediction_rank": 1,
+          "evidence_strength": "High",
+          "top5_predictions": [
+            {
+              "rank": 1,
+              "file": "debug-me.js",
+              "function": "Bike",
+              "class_name": null,
+              "line_start": 1,
+              "line_end": 3,
+              "reason": "Matched keywords: colour, color. Score: 2.0.",
+              "evidence_strength": "High",
+              "source_code": "function Bike( colour ){\n  this.colour = color;\n}",
+              "retrieved_chunks": [],
+              "is_test_file": false,
+              "candidate_type": "primary",
+              "confidence": null
+            }
+          ],
+          "retrieved_chunk_details": [],
+          "pipeline_stages": [
+            "Reused from repository memory"
+          ],
+          "context_size_chars": null,
+          "context_coverage": {},
+          "token_usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "model": null,
+          "embedding_model": null,
+          "num_source_predictions": 1,
+          "num_test_predictions": 0,
+          "error": null,
+          "resource_usage": null,
+          "rejected_predictions": []
+        },
+        {
+          "approach": "structural",
+          "status": "SUCCESS",
+          "latency_ms": 0.0,
+          "top_prediction_file": "debug-me.js",
+          "top_prediction_function": "Bike",
+          "top_prediction_rank": 1,
+          "evidence_strength": "High",
+          "top5_predictions": [
+            {
+              "rank": 1,
+              "file": "debug-me.js",
+              "function": "Bike",
+              "class_name": null,
+              "line_start": 1,
+              "line_end": 3,
+              "reason": "Structural analysis: direct match. Keyword score: 2.0. Called by: ['Bike']. Calls: ['Bike'].",
+              "evidence_strength": "High",
+              "source_code": "function Bike( colour ){\n  this.colour = color;\n}",
+              "retrieved_chunks": [],
+              "is_test_file": false,
+              "candidate_type": "primary",
+              "confidence": null
+            }
+          ],
+          "retrieved_chunk_details": [],
+          "pipeline_stages": [
+            "Reused from repository memory"
+          ],
+          "context_size_chars": null,
+          "context_coverage": {},
+          "token_usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "model": null,
+          "embedding_model": null,
+          "num_source_predictions": 1,
+          "num_test_predictions": 0,
+          "error": null,
+          "resource_usage": null,
+          "rejected_predictions": []
+        },
+        {
+          "approach": "llm_only",
+          "status": "SUCCESS",
+          "latency_ms": 0.0,
+          "top_prediction_file": "debug-me.js",
+          "top_prediction_function": "Bike",
+          "top_prediction_rank": 1,
+          "evidence_strength": "Low",
+          "top5_predictions": [
+            {
+              "rank": 1,
+              "file": "debug-me.js",
+              "function": "Bike",
+              "class_name": null,
+              "line_start": 1,
+              "line_end": 3,
+              "reason": "The 'color' argument is not being used correctly in the Bike constructor, leading to a ReferenceError when trying to access the 'color' property of an instance of Bike.",
+              "evidence_strength": "Low",
+              "source_code": "function Bike( colour ){\n  this.colour = color;\n}",
+              "retrieved_chunks": [],
+              "is_test_file": false,
+              "candidate_type": "primary",
+              "confidence": null
+            }
+          ],
+          "retrieved_chunk_details": [],
+          "pipeline_stages": [
+            "Reused from repository memory"
+          ],
+          "context_size_chars": 1534,
+          "context_coverage": {
+            "available_functions": 10,
+            "included_functions": 10,
+            "omitted_functions": 0
+          },
+          "token_usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "model": "codellama:7b",
+          "embedding_model": null,
+          "num_source_predictions": 1,
+          "num_test_predictions": 0,
+          "error": null,
+          "resource_usage": null,
+          "rejected_predictions": []
+        },
+        {
+          "approach": "rag_llm",
+          "status": "SUCCESS",
+          "latency_ms": 0.0,
+          "top_prediction_file": "debug-me.js",
+          "top_prediction_function": "Bike",
+          "top_prediction_rank": 1,
+          "evidence_strength": "High",
+          "top5_predictions": [
+            {
+              "rank": 1,
+              "file": "debug-me.js",
+              "function": "Bike",
+              "class_name": null,
+              "line_start": 1,
+              "line_end": 3,
+              "reason": "The root cause of this bug is the incorrect use of the 'color' argument in the Bike constructor.",
+              "evidence_strength": "High",
+              "source_code": "function Bike( colour ){\n  this.colour = color;\n}",
+              "retrieved_chunks": [
+                "debug-me.js::Bike::1",
+                "homework.js::addCitrusFruit::54",
+                "homework.js::Circle::3",
+                "homework.js::delay::29",
+                "homework.js::logRandom::37",
+                "homework.js::generateRandom::33",
+                "index.js::outer::3",
+                "homework.js::square::46",
+                "homework.js::removeFirstAndLast::63",
+                "index.js::multiply::6"
+              ],
+              "is_test_file": false,
+              "candidate_type": "primary",
+              "confidence": null
+            }
+          ],
+          "retrieved_chunk_details": [
+            {
+              "chunk_id": "debug-me.js::Bike::1",
+              "file": "debug-me.js",
+              "function": "Bike",
+              "class_name": null,
+              "line_start": 1,
+              "line_end": 3,
+              "similarity_score": 0.7403054237365723,
+              "code_preview": "function Bike( colour ){\n  this.colour = color;\n}"
+            },
+            {
+              "chunk_id": "homework.js::addCitrusFruit::54",
+              "file": "homework.js",
+              "function": "addCitrusFruit",
+              "class_name": null,
+              "line_start": 54,
+              "line_end": 61,
+              "similarity_score": 0.5744858980178833,
+              "code_preview": "function addCitrusFruit( arr ){\n  var citrus = [ 'lemon', 'orange', 'grapefruit' ];\n\n  citrus.forEach( function( fruit){\n    arr.push( fruit );\n  })\n  return arr;\n}"
+            },
+            {
+              "chunk_id": "homework.js::Circle::3",
+              "file": "homework.js",
+              "function": "Circle",
+              "class_name": null,
+              "line_start": 3,
+              "line_end": 5,
+              "similarity_score": 0.5533415079116821,
+              "code_preview": "function Circle( diameter ){\n  this.diameter = diameter;\n}"
+            },
+            {
+              "chunk_id": "homework.js::delay::29",
+              "file": "homework.js",
+              "function": "delay",
+              "class_name": null,
+              "line_start": 29,
+              "line_end": 31,
+              "similarity_score": 0.5452945232391357,
+              "code_preview": "function delay( callback ){\n    setTimeout( callback, 2000 );\n}"
+            },
+            {
+              "chunk_id": "homework.js::logRandom::37",
+              "file": "homework.js",
+              "function": "logRandom",
+              "class_name": null,
+              "line_start": 37,
+              "line_end": 39,
+              "similarity_score": 0.5263245105743408,
+              "code_preview": "function logRandom(randomNumber){\n  console.log( 'my random number is: ' + randomNumber );\n}"
+            },
+            {
+              "chunk_id": "homework.js::generateRandom::33",
+              "file": "homework.js",
+              "function": "generateRandom",
+              "class_name": null,
+              "line_start": 33,
+              "line_end": 35,
+              "similarity_score": 0.5238785147666931,
+              "code_preview": "function generateRandom(){\n    const randomNumber = Math.round( Math.random() * 10);\n}"
+            },
+            {
+              "chunk_id": "index.js::outer::3",
+              "file": "index.js",
+              "function": "outer",
+              "class_name": null,
+              "line_start": 3,
+              "line_end": 13,
+              "similarity_score": 0.5029812455177307,
+              "code_preview": "function outer( value ){\n  const increased = value + 2;\n\n  function multiply(z){\n    const output = z * y;\n\n    return output;\n  }\n\n  return multiply(increased);\n}"
+            },
+            {
+              "chunk_id": "homework.js::square::46",
+              "file": "homework.js",
+              "function": "square",
+              "class_name": null,
+              "line_start": 46,
+              "line_end": 52,
+              "similarity_score": 0.5010879039764404,
+              "code_preview": "function square( arr ){\n  for( var i = 0; i < arr.length; i++ ){\n    arr[ i ] = arr[ i ] * arr[ i ];\n  }\n\n  return arr;\n}"
+            },
+            {
+              "chunk_id": "homework.js::removeFirstAndLast::63",
+              "file": "homework.js",
+              "function": "removeFirstAndLast",
+              "class_name": null,
+              "line_start": 63,
+              "line_end": 67,
+              "similarity_score": 0.4899188280105591,
+              "code_preview": "function removeFirstAndLast( arr ){\n  const mid = arr.splice( 1, arr.length - 2 );\n\n  return mid;\n}"
+            },
+            {
+              "chunk_id": "index.js::multiply::6",
+              "file": "index.js",
+              "function": "multiply",
+              "class_name": null,
+              "line_start": 6,
+              "line_end": 10,
+              "similarity_score": 0.4806167483329773,
+              "code_preview": "  function multiply(z){\n    const output = z * y;\n\n    return output;\n  }"
+            }
+          ],
+          "pipeline_stages": [
+            "Reused from repository memory"
+          ],
+          "context_size_chars": 884,
+          "context_coverage": {},
+          "token_usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "model": "codellama:7b",
+          "embedding_model": "nomic-embed-text",
+          "num_source_predictions": 1,
+          "num_test_predictions": 0,
+          "error": null,
+          "resource_usage": null,
+          "rejected_predictions": []
+        }
+      ],
+      "primary_predictions": [
+        {
+          "rank": 1,
+          "file": "debug-me.js",
+          "function": "Bike",
+          "class_name": null,
+          "line_start": 1,
+          "line_end": 3,
+          "reason": "Matched keywords: colour, color. Score: 2.0.",
+          "evidence_strength": "High",
+          "source_code": "function Bike( colour ){\n  this.colour = color;\n}",
+          "retrieved_chunks": [],
+          "is_test_file": false,
+          "candidate_type": "primary",
+          "confidence": null
+        }
+      ],
+      "keyword_predictions": [
+        {
+          "rank": 1,
+          "file": "debug-me.js",
+          "function": "Bike",
+          "class_name": null,
+          "line_start": 1,
+          "line_end": 3,
+          "reason": "Matched keywords: colour, color. Score: 2.0.",
+          "evidence_strength": "High",
+          "source_code": "function Bike( colour ){\n  this.colour = color;\n}",
+          "retrieved_chunks": [],
+          "is_test_file": false,
+          "candidate_type": "primary",
+          "confidence": null
+        }
+      ],
+      "structural_predictions": [
+        {
+          "rank": 1,
+          "file": "debug-me.js",
+          "function": "Bike",
+          "class_name": null,
+          "line_start": 1,
+          "line_end": 3,
+          "reason": "Structural analysis: direct match. Keyword score: 2.0. Called by: ['Bike']. Calls: ['Bike'].",
+          "evidence_strength": "High",
+          "source_code": "function Bike( colour ){\n  this.colour = color;\n}",
+          "retrieved_chunks": [],
+          "is_test_file": false,
+          "candidate_type": "primary",
+          "confidence": null
+        }
+      ],
+      "llm_only_predictions": [
+        {
+          "rank": 1,
+          "file": "debug-me.js",
+          "function": "Bike",
+          "class_name": null,
+          "line_start": 1,
+          "line_end": 3,
+          "reason": "The 'color' argument is not being used correctly in the Bike constructor, leading to a ReferenceError when trying to access the 'color' property of an instance of Bike.",
+          "evidence_strength": "Low",
+          "source_code": "function Bike( colour ){\n  this.colour = color;\n}",
+          "retrieved_chunks": [],
+          "is_test_file": false,
+          "candidate_type": "primary",
+          "confidence": null
+        }
+      ],
+      "rag_llm_predictions": [
+        {
+          "rank": 1,
+          "file": "debug-me.js",
+          "function": "Bike",
+          "class_name": null,
+          "line_start": 1,
+          "line_end": 3,
+          "reason": "The root cause of this bug is the incorrect use of the 'color' argument in the Bike constructor.",
+          "evidence_strength": "High",
+          "source_code": "function Bike( colour ){\n  this.colour = color;\n}",
+          "retrieved_chunks": [
+            "debug-me.js::Bike::1",
+            "homework.js::addCitrusFruit::54",
+            "homework.js::Circle::3",
+            "homework.js::delay::29",
+            "homework.js::logRandom::37",
+            "homework.js::generateRandom::33",
+            "index.js::outer::3",
+            "homework.js::square::46",
+            "homework.js::removeFirstAndLast::63",
+            "index.js::multiply::6"
+          ],
+          "is_test_file": false,
+          "candidate_type": "primary",
+          "confidence": null
+        }
+      ],
+      "rag_retrieved_chunks": [
+        {
+          "chunk_id": "debug-me.js::Bike::1",
+          "file": "debug-me.js",
+          "function": "Bike",
+          "class_name": null,
+          "line_start": 1,
+          "line_end": 3,
+          "similarity_score": 0.7403054237365723,
+          "code_preview": "function Bike( colour ){\n  this.colour = color;\n}"
+        },
+        {
+          "chunk_id": "homework.js::addCitrusFruit::54",
+          "file": "homework.js",
+          "function": "addCitrusFruit",
+          "class_name": null,
+          "line_start": 54,
+          "line_end": 61,
+          "similarity_score": 0.5744858980178833,
+          "code_preview": "function addCitrusFruit( arr ){\n  var citrus = [ 'lemon', 'orange', 'grapefruit' ];\n\n  citrus.forEach( function( fruit){\n    arr.push( fruit );\n  })\n  return arr;\n}"
+        },
+        {
+          "chunk_id": "homework.js::Circle::3",
+          "file": "homework.js",
+          "function": "Circle",
+          "class_name": null,
+          "line_start": 3,
+          "line_end": 5,
+          "similarity_score": 0.5533415079116821,
+          "code_preview": "function Circle( diameter ){\n  this.diameter = diameter;\n}"
+        },
+        {
+          "chunk_id": "homework.js::delay::29",
+          "file": "homework.js",
+          "function": "delay",
+          "class_name": null,
+          "line_start": 29,
+          "line_end": 31,
+          "similarity_score": 0.5452945232391357,
+          "code_preview": "function delay( callback ){\n    setTimeout( callback, 2000 );\n}"
+        },
+        {
+          "chunk_id": "homework.js::logRandom::37",
+          "file": "homework.js",
+          "function": "logRandom",
+          "class_name": null,
+          "line_start": 37,
+          "line_end": 39,
+          "similarity_score": 0.5263245105743408,
+          "code_preview": "function logRandom(randomNumber){\n  console.log( 'my random number is: ' + randomNumber );\n}"
+        },
+        {
+          "chunk_id": "homework.js::generateRandom::33",
+          "file": "homework.js",
+          "function": "generateRandom",
+          "class_name": null,
+          "line_start": 33,
+          "line_end": 35,
+          "similarity_score": 0.5238785147666931,
+          "code_preview": "function generateRandom(){\n    const randomNumber = Math.round( Math.random() * 10);\n}"
+        },
+        {
+          "chunk_id": "index.js::outer::3",
+          "file": "index.js",
+          "function": "outer",
+          "class_name": null,
+          "line_start": 3,
+          "line_end": 13,
+          "similarity_score": 0.5029812455177307,
+          "code_preview": "function outer( value ){\n  const increased = value + 2;\n\n  function multiply(z){\n    const output = z * y;\n\n    return output;\n  }\n\n  return multiply(increased);\n}"
+        },
+        {
+          "chunk_id": "homework.js::square::46",
+          "file": "homework.js",
+          "function": "square",
+          "class_name": null,
+          "line_start": 46,
+          "line_end": 52,
+          "similarity_score": 0.5010879039764404,
+          "code_preview": "function square( arr ){\n  for( var i = 0; i < arr.length; i++ ){\n    arr[ i ] = arr[ i ] * arr[ i ];\n  }\n\n  return arr;\n}"
+        },
+        {
+          "chunk_id": "homework.js::removeFirstAndLast::63",
+          "file": "homework.js",
+          "function": "removeFirstAndLast",
+          "class_name": null,
+          "line_start": 63,
+          "line_end": 67,
+          "similarity_score": 0.4899188280105591,
+          "code_preview": "function removeFirstAndLast( arr ){\n  const mid = arr.splice( 1, arr.length - 2 );\n\n  return mid;\n}"
+        },
+        {
+          "chunk_id": "index.js::multiply::6",
+          "file": "index.js",
+          "function": "multiply",
+          "class_name": null,
+          "line_start": 6,
+          "line_end": 10,
+          "similarity_score": 0.4806167483329773,
+          "code_preview": "  function multiply(z){\n    const output = z * y;\n\n    return output;\n  }"
+        }
+      ],
+      "bug_explanation": {
+        "what_is_wrong": "The 'color' argument in the Bike constructor is not being used correctly.",
+        "why_is_it_wrong": "The 'color' argument is being assigned to the 'this.colour' property, but it should be stored on the instance as a property of its own.",
+        "what_should_happen": "The 'color' argument should be used to set the value of the 'this.colour' property, and the supplied color should be stored on the instance as a property of its own.",
+        "what_actually_happens": "Instead, the 'color' argument is being assigned to the 'this.colour' property, which results in an error when trying to access the 'this.colour' property later.",
+        "downstream_impact": "This bug can cause issues with the functionality of the program as a whole, as it prevents the correct initialization of the bicycle object.",
+        "root_cause": {
+          "file": "debug-me.js",
+          "function": "Bike",
+          "line_start": 1,
+          "line_end": 3,
+          "explanation": "The root cause of this bug is the incorrect use of the 'color' argument in the Bike constructor."
+        },
+        "affected_components": [
+          {
+            "file": "debug-me.js",
+            "function": "Bike",
+            "how_affected": "The 'this.colour' property is not being set correctly, which results in an error when trying to access it later."
+          }
+        ],
+        "dependency_chain": [
+          "Constructing a bicycle with a color argument raises ReferenceError: color is not defined. The supplied color should be stored on the instance as a property of its own."
+        ]
+      },
+      "proposed_fix": {
+        "file": "debug-me.js",
+        "function": "Bike",
+        "current_code": "function Bike( colour ){\n  this.colour = color;\n}",
+        "proposed_code": "function Bike(color) { this.color = color; }",
+        "diff": "--- a/debug-me.js [current]\n+++ b/debug-me.js [proposed]\n@@ -1,3 +1 @@\n-function Bike( colour ){\n-  this.colour = color;\n-}+function Bike(color) { this.color = color; }",
+        "minimal_change_description": "Changed 'this.colour' to 'this.color' in the constructor function.",
+        "why_this_fixes": "The bug was caused by the incorrect use of the 'color' argument in the Bike constructor, which was assigning it to the wrong property on the instance. By changing 'this.colour' to 'this.color', we are now storing the supplied color as a property of its own on the instance, which fixes the bug.",
+        "what_changed": [
+          "line 1: this.colour -> this.color"
+        ],
+        "why_safe": "This change is safe because it only modifies the constructor function and does not introduce any new dependencies or side effects.",
+        "potential_side_effects": "None",
+        "is_minimal": true
+      },
+      "verification": null,
+      "error": null,
+      "failure_evidence": {
+        "logs": "",
+        "truncated": false,
+        "matched_frames": []
+      },
+      "revision": {
+        "repo_url": "https://github.com/CodeYourFuture/debugging-js-exercises",
+        "requested_commit": null,
+        "base_commit": null,
+        "pr_number": null,
+        "head_commit": "eb17089abd48818fe565476e8bd43d944ffa0107",
+        "changed_files": [],
+        "changed_functions": [],
+        "affected_callers": [],
+        "diff": "",
+        "diff_truncated": false
+      },
+      "regression_test": null,
+      "telemetry": {
+        "analysis_id": "3d0743a6-c0a8-4dc8-badd-dd7ec215396a",
+        "duration_ms": 3866.574,
+        "stages": [
+          {
+            "stage": "revision",
+            "started_at": "2026-11-30T13:18:25.558373+00:00",
+            "status": "completed",
+            "resources": {
+              "cpu_avg_percent": 0.0,
+              "cpu_peak_percent": 0.0,
+              "memory_rss_mb_start": 36.5,
+              "memory_rss_mb_peak": 36.8,
+              "memory_delta_mb": 0.3,
+              "gpu_utilization": "N/A \u2013 no GPU monitoring dependency installed",
+              "measurement_note": "CPU sampled every 200 ms (process-level). Memory = peak RSS during call. GPU not monitored."
+            },
+            "duration_ms": 4.637
+          },
+          {
+            "stage": "cloning",
+            "started_at": "2026-11-30T13:18:25.564314+00:00",
+            "status": "completed",
+            "resources": {
+              "cpu_avg_percent": 10.5,
+              "cpu_peak_percent": 93.8,
+              "memory_rss_mb_start": 36.8,
+              "memory_rss_mb_peak": 98.7,
+              "memory_delta_mb": 61.9,
+              "gpu_utilization": "N/A \u2013 no GPU monitoring dependency installed",
+              "measurement_note": "CPU sampled every 200 ms (process-level). Memory = peak RSS during call. GPU not monitored."
+            },
+            "duration_ms": 3546.117
+          },
+          {
+            "stage": "parsing",
+            "started_at": "2026-11-30T13:18:29.112313+00:00",
+            "status": "completed",
+            "resources": {
+              "cpu_avg_percent": 43.0,
+              "cpu_peak_percent": 86.0,
+              "memory_rss_mb_start": 98.6,
+              "memory_rss_mb_peak": 98.9,
+              "memory_delta_mb": 0.3,
+              "gpu_utilization": "N/A \u2013 no GPU monitoring dependency installed",
+              "measurement_note": "CPU sampled every 200 ms (process-level). Memory = peak RSS during call. GPU not monitored."
+            },
+            "duration_ms": 294.024
+          },
+          {
+            "stage": "change_analysis",
+            "started_at": "2026-11-30T13:18:29.406196+00:00",
+            "status": "completed",
+            "resources": {
+              "cpu_avg_percent": 0.0,
+              "cpu_peak_percent": 0.0,
+              "memory_rss_mb_start": 98.9,
+              "memory_rss_mb_peak": 98.9,
+              "memory_delta_mb": -0.0,
+              "gpu_utilization": "N/A \u2013 no GPU monitoring dependency installed",
+              "measurement_note": "CPU sampled every 200 ms (process-level). Memory = peak RSS during call. GPU not monitored."
+            },
+            "duration_ms": 0.947
+          },
+          {
+            "stage": "memory_lookup",
+            "started_at": "2026-11-30T13:18:29.406196+00:00",
+            "status": "completed",
+            "resources": {
+              "cpu_avg_percent": 0.0,
+              "cpu_peak_percent": 0.0,
+              "memory_rss_mb_start": 98.9,
+              "memory_rss_mb_peak": 99.5,
+              "memory_delta_mb": 0.6,
+              "gpu_utilization": "N/A \u2013 no GPU monitoring dependency installed",
+              "measurement_note": "CPU sampled every 200 ms (process-level). Memory = peak RSS during call. GPU not monitored."
+            },
+            "duration_ms": 12.313
+          }
+        ],
+        "localization_tokens": 0,
+        "llm_calls": [],
+        "total_llm_tokens": 0,
+        "index_cache": {},
+        "resource_scope": "Backend process only; external model servers and GPUs excluded."
+      },
+      "memory": {
+        "enabled": true,
+        "reused": true,
+        "matches": [
+          {
+            "reuse_reasons": [],
+            "analysis_id": "808c67b0-4ddb-4294-ad51-b15472cd003e",
+            "timestamp": "2026-11-30T13:14:06.216548+00:00",
+            "commit_hash": "eb17089abd48818fe565476e8bd43d944ffa0107",
+            "issue": "Constructing a bicycle with a colour argument raises ReferenceError: color is not defined. The supplied colour should be stored on the instance. For yellow, the colour property should be yellow.",
+            "similarity": 1.0,
+            "locations": [
+              {
+                "file": "debug-me.js",
+                "function": "Bike",
+                "code_status": "unchanged"
+              }
+            ],
+            "root_cause": "The root cause of this bug is the incorrect use of the 'color' argument in the Bike constructor.",
+            "verification_status": "NOT_RUN",
+            "evidence": "unconfirmed"
+          },
+          {
+            "reuse_reasons": [
+              "Model or settings changed",
+              "Previous methods did not all succeed: llm_only"
+            ],
+            "analysis_id": "2ad71d61-785e-4403-9698-67cebc90f9e8",
+            "timestamp": "2026-11-30T12:41:35.490506+00:00",
+            "commit_hash": "eb17089abd48818fe565476e8bd43d944ffa0107",
+            "issue": "Constructing a bicycle with a colour argument raises ReferenceError: color is not defined. The supplied colour should be stored on the instance. For yellow, the colour property should be yellow.",
+            "similarity": 1.0,
+            "locations": [
+              {
+                "file": "debug-me.js",
+                "function": "Bike",
+                "code_status": "unchanged"
+              }
+            ],
+            "root_cause": "The root cause of this bug is the incorrect use of the 'color' argument in the Bike constructor.",
+            "verification_status": "NOT_RUN",
+            "evidence": "unconfirmed"
+          }
+        ],
+        "note": "Reused findings for the same commit, source, report, evidence, and model settings. Requested tests run again.",
+        "snapshot": {
+          "commit_hash": "eb17089abd48818fe565476e8bd43d944ffa0107",
+          "source_hash": "12b95e50255dcad25151f78f7849785322df182ac946dfe1e494af4606b90167",
+          "context_hash": "ac28e6d4f9b34fca440ab8c0dcd8c657561016a55f826db40d904ad7af22ce9c",
+          "settings_hash": "18f9ad18aab186c3d3d38ccc14ecd4618ed07694369004aaa0070a4198c26c19",
+          "function_hashes": {
+            "debug-me.js::Bike": "03b1ee68c32e3e482c3dd01c4f34fa4948ae4c0e378feda7569d6d5e68e533d5",
+            "homework.js::Circle": "a6f1336ee70c6d859d6aa4215cc121a6fc6c7e0ffa3889c376ec6a38667a5e13",
+            "homework.js::delay": "a333e469e8d3f7c0621a2215ef13b0ddac95df6bf0f1e97e2e62fe95a2cebe45",
+            "homework.js::generateRandom": "c96c36dceca04f3ffd45f9eb290dadd2642f32166ccc8903b5094a2b42e17ca6",
+            "homework.js::logRandom": "66b057ec17c949c3b90e319e15f46dc46e22826f7b7f3bb600655b6426c04c45",
+            "homework.js::square": "d6a2fb1f434bf63ddde7170640d70874f8f22c75d752216c3df267b2ad629329",
+            "homework.js::addCitrusFruit": "5f91ec84063e36559a5c0f124fb894e3907df55297d6600f16a80f4ed58db613",
+            "homework.js::removeFirstAndLast": "1bb593e13b8b1843037b913cc408d8d82be7c65a25d2663530674c16b6bf03b8",
+            "index.js::outer": "f0216d657d2037d09115780d71608cd9bcc8fcf1484258f0f1a08917823915f1",
+            "index.js::multiply": "b2e8fee216195de0bf87687b148c82ed4d5a4c5816be31d82e8d4a957a885c39"
+          }
+        },
+        "source_analysis_id": "808c67b0-4ddb-4294-ad51-b15472cd003e",
+        "previous_llm_tokens": 4087
+      }
+    }
+  },
+  "pr_review": {
+    "http": 200,
+    "elapsed_seconds": 60.27,
+    "result": {
+      "pr_url": "https://github.com/qxf2/wtfiswronghere/pull/71",
+      "title": "Fix syntax error in conditional statement",
+      "head_commit": "6c054b74d0abf32c90f114cf2bb64271ffcb884e",
+      "base_commit": "1726a2718af8250e9fff3ec541293094b2b9586a",
+      "merge_base": "1726a2718af8250e9fff3ec541293094b2b9586a",
+      "timestamp": "2026-11-30T13:19:29.702667+00:00",
+      "model": "codellama:7b",
+      "summary": "Review of pull request #1234",
+      "findings": [
+        {
+          "file": "01_challenge/01_challenge.py",
+          "line": 24,
+          "severity": "high",
+          "title": "Syntax error in conditional statement",
+          "explanation": "The `elif` keyword is used to specify an additional condition for the `if` statement. However, in this case, there is a typo in the condition and it should be `i%num1==0`.",
+          "suggested_fix": "Replace `elif i%num1=0:` with `elif i%num1==0:`"
+        }
+      ],
+      "recommendation": "changes_requested",
+      "changed_files": [
+        "01_challenge/01_challenge.py"
+      ],
+      "reviewed_files": [
+        "01_challenge/01_challenge.py"
+      ],
+      "diff_truncated": false,
+      "rejected_findings": 0,
+      "token_usage": {
+        "prompt_tokens": 841,
+        "completion_tokens": 189,
+        "total_tokens": 1030
+      },
+      "model_attempts": 1,
+      "tests_status": "not_run",
+      "limitations": "AI review of bounded diff evidence only. Tests and security scanners were not run. Line locations are validated, but findings still require human confirmation. No findings is not an approval to merge. Download this report to retain the reviewed snapshot."
+    }
+  }
+}

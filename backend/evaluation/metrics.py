@@ -13,6 +13,9 @@ The localization models never see ground truth during prediction.
 """
 from __future__ import annotations
 import logging
+import math
+from collections import Counter
+from statistics import NormalDist, median
 from typing import List, Dict, Any, Optional
 
 from core.models import (
@@ -49,7 +52,43 @@ def _file_matches(pred: PredictedLocation, gt_file: str) -> bool:
 
 
 def _chunk_matches(chunk: RetrievedChunkDetail, gt_file: str, gt_function: str) -> bool:
-    return _paths_match(chunk.file, gt_file) and chunk.function == gt_function
+    names = {chunk.function, f"{chunk.class_name}.{chunk.function}" if chunk.class_name else chunk.function}
+    return _paths_match(chunk.file, gt_file) and gt_function in names
+
+
+def ranked_predictions(predictions, top_k=None):
+    """Score unique production locations in the same rank order shown in exports."""
+    unique, seen = [], set()
+    for prediction in sorted(predictions, key=lambda p: p.rank):
+        name = f"{prediction.class_name}.{prediction.function}" if prediction.class_name else prediction.function
+        key = (_normalize_path(prediction.file), name)
+        if prediction.is_test_file or key in seen:
+            continue
+        seen.add(key)
+        unique.append(prediction.model_copy(update={"rank": len(unique) + 1}))
+    return unique[:top_k] if top_k is not None else unique
+
+
+def wilson_interval(successes, total):
+    """95% Wilson score interval for a binomial proportion (NIST prc241)."""
+    if not total:
+        return None
+    z = NormalDist().inv_cdf(.975)
+    proportion = successes / total
+    denominator = 1 + z*z / total
+    center = (proportion + z*z / (2*total)) / denominator
+    radius = z * math.sqrt(proportion*(1-proportion)/total + z*z/(4*total*total)) / denominator
+    return [round(max(0, center-radius), 4), round(min(1, center+radius), 4)]
+
+
+def percentile(values, fraction):
+    """Linear interpolation over measured values; one value has no interpolation."""
+    if not values:
+        return None
+    ordered = sorted(values)
+    index = (len(ordered)-1) * fraction
+    lower, upper = math.floor(index), math.ceil(index)
+    return round(ordered[lower] + (ordered[upper]-ordered[lower]) * (index-lower), 4)
 
 
 def _compute_reciprocal_rank(
@@ -57,9 +96,9 @@ def _compute_reciprocal_rank(
     gt_file: str,
     gt_function: str,
 ) -> float:
-    for pred in predictions:
+    for rank, pred in enumerate(predictions, 1):
         if _location_matches(pred, gt_file, gt_function):
-            return 1.0 / pred.rank
+            return 1.0 / rank
     return 0.0
 
 
@@ -90,9 +129,10 @@ class EvaluationEngine:
         cpu_avg_percent: Optional[float] = None,
         memory_peak_mb: Optional[float] = None,
         test_passed: Optional[bool] = None,
+        run_status: str = "SUCCESS", top_k: Optional[int] = None,
     ) -> EvaluationRecord:
         """Evaluate one approach's predictions for one bug."""
-        predictions = [p for p in predictions if not p.is_test_file]
+        predictions = ranked_predictions(predictions, top_k) if run_status == "SUCCESS" else []
         top1 = any(
             _location_matches(p, ground_truth_file, ground_truth_function)
             for p in predictions[:1]
@@ -139,7 +179,7 @@ class EvaluationEngine:
             token_count=token_count,
             cpu_avg_percent=cpu_avg_percent,
             memory_peak_mb=memory_peak_mb,
-            test_passed=test_passed,
+            test_passed=test_passed, run_status=run_status, evaluation_k=top_k,
         )
 
     def summarize(
@@ -214,9 +254,39 @@ class EvaluationEngine:
         ])
         test_records = [r.test_passed for r in records if r.test_passed is not None]
 
+        latencies = [r.latency_ms for r in records if r.latency_ms is not None]
+        statuses = Counter(r.run_status or "UNKNOWN" for r in records)
+        known_statuses = sum(r.run_status is not None for r in records)
+        successful = statuses.get("SUCCESS", 0)
+        warnings = []
+        if len(latencies) < n:
+            warnings.append("Latency is measured for only some requested cases.")
+        if sum(r.token_count is not None for r in records) < n:
+            warnings.append("Missing token counts are excluded, not treated as zero.")
+        cutoffs = {r.evaluation_k for r in records}
+        if len(cutoffs) == 1 and next(iter(cutoffs)) is not None and next(iter(cutoffs)) < 5:
+            warnings.append("Requested Top-K is below 5; Top-3/Top-5 use only the returned candidate budget.")
+        if not known_statuses:
+            warnings.append("Run statuses are unavailable in these older records.")
         return EvaluationSummary(
             approach=approach,
             total_bugs=n,
+            evaluation_k=next(iter(cutoffs)) if len(cutoffs) == 1 else None,
+            top1_ci95=wilson_interval(sum(r.top1_correct for r in records), n),
+            successful_runs=successful, failed_runs=known_statuses-successful,
+            success_rate=round(successful/known_statuses, 4) if known_statuses else None,
+            failure_rate=round((known_statuses-successful)/known_statuses, 4) if known_statuses else None,
+            prediction_coverage=round(sum(bool(r.predictions) for r in records)/n, 4),
+            empty_prediction_rate=round(sum(not r.predictions for r in records)/n, 4),
+            status_counts=dict(statuses),
+            median_latency_ms=round(median(latencies), 4) if latencies else None,
+            p95_latency_ms=percentile(latencies, .95), latency_sample_count=len(latencies),
+            token_sample_count=sum(r.token_count is not None for r in records),
+            total_tokens=sum(r.token_count for r in records if r.token_count is not None)
+                         if any(r.token_count is not None for r in records) else None,
+            retrieval_sample_count=len(retrieval_records),
+            rejected_prediction_rate=round(hallucination_rate, 4) if hallucination_rate is not None else None,
+            warnings=warnings,
             top1_accuracy=round(top1, 4),
             top3_accuracy=round(top3, 4),
             top5_accuracy=round(top5, 4),
@@ -255,7 +325,29 @@ class EvaluationEngine:
             key=lambda s: (s.top1_accuracy, s.mrr),
             reverse=True,
         )
+        baseline = next((s for s in summaries if s.approach == LocalizationApproach.LLM_ONLY), None)
+        paired = []
+        if baseline:
+            base = {r.bug_id: r for r in baseline.records}
+            for candidate in summaries:
+                if candidate is baseline:
+                    continue
+                current = {r.bug_id: r for r in candidate.records}
+                pairs = [(base[key], current[key]) for key in sorted(base.keys() & current.keys())]
+                if not pairs:
+                    continue
+                wins = sum(r.top1_correct and not l.top1_correct for l, r in pairs)
+                losses = sum(l.top1_correct and not r.top1_correct for l, r in pairs)
+                paired.append({
+                    "baseline": baseline.approach.value, "candidate": candidate.approach.value,
+                    "paired_cases": len(pairs), "wins": wins, "losses": losses,
+                    "both_correct": sum(l.top1_correct and r.top1_correct for l, r in pairs),
+                    "both_wrong": sum(not l.top1_correct and not r.top1_correct for l, r in pairs),
+                    "top1_difference_pp": round(100*(wins-losses)/len(pairs), 4),
+                    "mrr_difference": round(sum(r.reciprocal_rank-l.reciprocal_rank for l, r in pairs)/len(pairs), 4),
+                })
         return {
+            "paired": paired,
             "ranked": [
                 {
                     "rank": i + 1,

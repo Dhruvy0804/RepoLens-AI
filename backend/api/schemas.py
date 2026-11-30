@@ -4,6 +4,7 @@ Pydantic request/response schemas for the REST API — Phase 2.
 from __future__ import annotations
 from typing import List, Optional, Dict, Any
 from pydantic import BaseModel, Field, HttpUrl
+from core.models import EvaluationSummary
 
 
 # ---------------------------------------------------------------------------
@@ -21,8 +22,14 @@ class AnalyzeRequest(BaseModel):
     base_commit_sha: Optional[str] = Field(None, pattern=r"^[0-9a-fA-F]{40}$")
     pr_number: Optional[int] = Field(None, ge=1)
     generate_regression_test: bool = False
+    use_memory: bool = True
     test_command: Optional[str] = Field(None, max_length=2000)
     docker_image: Optional[str] = Field(None, pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_./:@-]{0,255}$")
+
+
+class PRReviewRequest(BaseModel):
+    pr_url: str = Field(min_length=1, max_length=1000)
+    instructions: str = Field(default="", max_length=5000)
 
 
 class LocalizeRequest(BaseModel):
@@ -93,6 +100,7 @@ class ApproachResultDetail(BaseModel):
     retrieved_chunk_details: List[RetrievedChunkResponse] = Field(default_factory=list)
     pipeline_stages: List[str] = Field(default_factory=list)
     context_size_chars: Optional[int] = None
+    context_coverage: dict = Field(default_factory=dict)
     token_usage: Optional[Dict[str, int]] = None
     model: Optional[str] = None
     embedding_model: Optional[str] = None
@@ -127,6 +135,7 @@ class HealthResponse(BaseModel):
 
 
 class AnalysisResponse(BaseModel):
+    warnings: List[str] = Field(default_factory=list)
     analysis_id: str
     status: str
     repo_url: str
@@ -163,6 +172,7 @@ class AnalysisResponse(BaseModel):
     revision: Dict[str, Any] = Field(default_factory=dict)
     regression_test: Optional[Dict[str, Any]] = None
     telemetry: Dict[str, Any] = Field(default_factory=dict)
+    memory: Dict[str, Any] = Field(default_factory=dict)
 
 
 class HistoryItem(BaseModel):
@@ -176,16 +186,8 @@ class HistoryItem(BaseModel):
     verification_status: Optional[str] = None
 
 
-class EvaluationSummaryResponse(BaseModel):
-    approach: str
-    total_bugs: int
-    top1_accuracy: float
-    top3_accuracy: float
-    top5_accuracy: float
-    mrr: float
-    file_level_top1: float
-    avg_latency_ms: Optional[float] = None
-    avg_tokens: Optional[float] = None
+class EvaluationSummaryResponse(EvaluationSummary):
+    records: List[Any] = Field(default_factory=list, exclude=True)
 
 
 class EvaluationPreviewResponse(BaseModel):

@@ -58,7 +58,7 @@ function safeFileName(path?: string | null): string {
 }
 
 /** Derive per-step states from the approach detail's pipeline_stages list */
-function deriveStepStates(
+export function deriveStepStates(
   steps: PipelineStep[],
   stages: string[],
   status: string,
@@ -88,24 +88,26 @@ function deriveStepStates(
 
   const result: Record<string, StepState> = {}
   let hitFail = false
+  const failedStep = status === 'PARSING_ERROR'
+    ? (steps.some(step => step.id === 'candidates') ? 'candidates' : 'ranking')
+    : empty ? 'validation'
+    : failed ? (stageSet.has('llm_call') ? 'llm' : 'embedding') : undefined
 
   for (const step of steps) {
     if (hitFail) {
       result[step.id] = 'waiting'
       continue
     }
+    if (step.id === failedStep) {
+      result[step.id] = 'failed'
+      hitFail = true
+      continue
+    }
     const mappedStages = stageMap[step.id] ?? []
     const reached = mappedStages.some(s => stageSet.has(s))
 
     if (reached) {
-      if (failed && step.id === 'validation') {
-        result[step.id] = 'failed'
-        hitFail = true
-      } else if (empty && step.id === 'ranking') {
-        result[step.id] = 'failed'
-      } else {
-        result[step.id] = 'completed'
-      }
+      result[step.id] = 'completed'
     } else if (isProcessing) {
       result[step.id] = 'processing'
       isProcessing = false

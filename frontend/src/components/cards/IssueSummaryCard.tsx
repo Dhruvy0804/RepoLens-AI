@@ -16,7 +16,7 @@ export default function IssueSummaryCard({ result }: Props) {
             <a href={result.repo_url} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-700 break-all hover:underline">{repoName}</a>
           </div>
         </div>
-        <span className={'badge capitalize ' + statusClass}>{result.status}</span>
+        <span className={'badge capitalize ' + statusClass}>{result.status === 'partial' ? 'Partially completed' : result.status}</span>
       </div>
       <div className="flex flex-wrap gap-x-6 gap-y-3 text-xs text-slate-500 pb-5">
         <span className="inline-flex items-center gap-2"><GitCommitHorizontal size={15} /><span className="font-mono">{result.commit_hash?.slice(0, 8) || 'Commit unavailable'}</span></span>

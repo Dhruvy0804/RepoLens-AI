@@ -10,6 +10,9 @@ from localization.llm_only import _try_extract_json
 
 
 def generate_regression_test(issue, prediction, functions, repo_path, analysis_id):
+    if Path(prediction.file).suffix in (".html", ".htm"):
+        return {"status": "UNSUPPORTED", "file": "", "language": "javascript", "code": "",
+                "error": "Inline browser JavaScript needs browser tests. Automatic node:test generation is unavailable; configure a browser test command and Docker image for verification."}
     python = prediction.file.endswith(".py")
     suffix = ".py" if python else ".test.mjs"
     filename = "test_buglocalizer_" + analysis_id.replace("-", "") + suffix

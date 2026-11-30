@@ -19,10 +19,35 @@ export interface AnalyzeRequest {
   commit_sha?: string
   base_commit_sha?: string
   pr_number?: number
+  use_memory?: boolean
   generate_regression_test?: boolean
   docker_image?: string
   test_command?: string
   rag_top_k?: number
+}
+
+export interface PRReview {
+  pr_url: string
+  title: string
+  head_commit: string
+  base_commit: string
+  merge_base: string
+  timestamp: string
+  model: string
+  summary: string
+  findings: { file: string; line: number; severity: 'high' | 'medium' | 'low'; title: string; explanation: string; suggested_fix: string }[]
+  recommendation: 'changes_requested' | 'needs_human_review'
+  changed_files: string[]
+  reviewed_files: string[]
+  diff_truncated: boolean
+  rejected_findings: number
+  tests_status: string
+  limitations: string
+  token_usage: Record<string, number>
+}
+
+export async function reviewPullRequest(pr_url: string, instructions: string): Promise<PRReview> {
+  return (await api.post<PRReview>('/pull-requests/review', { pr_url, instructions })).data
 }
 
 export interface ProgressEvent {
@@ -128,6 +153,10 @@ export async function listHistory(limit = 50): Promise<HistoryItem[]> {
   return data
 }
 
+export async function clearHistory(): Promise<{ deleted_analyses: number; deleted_fixes: number }> {
+  return (await api.delete('/history')).data
+}
+
 export async function checkHealth() {
   const { data } = await api.get('/health')
   return data
@@ -161,4 +190,8 @@ export async function inspectDataset(path: string, repoUrl: string) {
 
 export async function getObservability() {
   return (await api.get('/observability')).data
+}
+
+export async function getMemoryEvaluation() {
+  return (await api.get('/evaluation/memory')).data
 }

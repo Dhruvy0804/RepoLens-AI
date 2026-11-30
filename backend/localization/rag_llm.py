@@ -285,11 +285,11 @@ class RAGLLMLocalizer:
         stages.append("parsing")
         raw_dict = _try_extract_json(raw_text)
 
-        if not isinstance(raw_dict, dict):
+        if not isinstance(raw_dict, dict) or not isinstance(raw_dict.get("predictions"), list):
             return LocalizationResult(
                 approach=LocalizationApproach.RAG_LLM, issue_id=issue_id,
                 repository=repo_url, commit_hash=commit_hash, status="PARSING_ERROR",
-                error="Response must be a JSON object with predictions.",
+                error="The model did not return a complete JSON object with a predictions array. Retry the analysis; truncated replies may need a larger LLM_MAX_TOKENS setting.",
                 retrieved_chunks=chunk_ids, retrieved_chunk_details=chunk_details,
                 model=settings.llm_model, embedding_model=self.vector_store.actual_model_used,
                 latency_ms=(time.perf_counter() - start) * 1000, token_usage=usage,

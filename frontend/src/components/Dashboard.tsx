@@ -1,3 +1,4 @@
+import MemoryPanel from './panels/MemoryPanel'
 import DevOpsPanel from './panels/DevOpsPanel'
 import type { AnalysisResult } from '../types'
 import ErrorBoundary from './ErrorBoundary'
@@ -37,11 +38,14 @@ export default function Dashboard({
 
   return (
     <div className="space-y-6">
+      {!!result.warnings?.length && <section role="alert" className="card border-amber-200 text-amber-800"><h2>Analysis partially completed</h2><p>Some stages failed. Review these limits before using the findings.</p><ul>{result.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul></section>}
 
       {/* 1. Issue + Repository */}
       <ErrorBoundary label="Issue Summary">
         <IssueSummaryCard result={result} />
       </ErrorBoundary>
+
+      <ErrorBoundary label="Repository memory"><MemoryPanel memory={result.memory} /></ErrorBoundary>
 
       <ErrorBoundary label="AI DevOps"><DevOpsPanel result={result} /></ErrorBoundary>
 

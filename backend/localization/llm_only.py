@@ -22,6 +22,7 @@ from core.models import (
     EvidenceStrength,
 )
 from localization.llm_client import get_llm_client
+from localization.json_response import extract_json_object as _try_extract_json
 from localization.prompts import LLM_ONLY_SYSTEM, LLM_ONLY_USER, PROMPT_VERSION
 from localization.file_classifier import is_source_file, is_test_file
 from config.settings import settings
@@ -100,48 +101,6 @@ def _build_code_sample(functions: List[FunctionUnit], max_chars: int = MAX_SAMPL
 # ---------------------------------------------------------------------------
 # JSON extraction helpers
 # ---------------------------------------------------------------------------
-
-def _try_extract_json(text: str) -> Optional[dict]:
-    """Aggressively extract a JSON object from raw LLM output."""
-    import json
-
-    text = re.sub(r'<think>.*?</think>', '', text, flags=re.DOTALL)
-    text = re.sub(r'<reasoning>.*?</reasoning>', '', text, flags=re.DOTALL)
-    text = text.strip()
-
-    # Strip markdown fences
-    if "```" in text:
-        inner = re.sub(r'^```[a-z]*\n?', '', text, count=1)
-        inner = re.sub(r'\n?```\s*$', '', inner)
-        text = inner.strip()
-
-    # Strip <json>...</json>
-    json_tag = re.search(r'<json>(.*?)</json>', text, re.DOTALL | re.IGNORECASE)
-    if json_tag:
-        text = json_tag.group(1).strip()
-
-    try:
-        return json.loads(text)
-    except Exception:
-        pass
-
-    brace_match = re.search(r'\{.*\}', text, re.DOTALL)
-    if brace_match:
-        try:
-            return json.loads(brace_match.group(0))
-        except Exception:
-            pass
-
-    arr_match = re.search(r'"predictions"\s*:\s*(\[.*?\])', text, re.DOTALL)
-    if arr_match:
-        try:
-            preds = json.loads(arr_match.group(1))
-            return {"predictions": preds}
-        except Exception:
-            pass
-
-    return None
-
 
 def _parse_and_validate_predictions(
     raw: dict,
@@ -262,6 +221,10 @@ class LLMOnlyLocalizer:
 
         code_sample, context_size = _build_code_sample(functions)
         source_count = sum(1 for u in functions if is_source_file(u.file_path))
+        offered = [u for u in functions if f"# FILE: {u.file_path.replace(chr(92), '/')}\n# Function: {u.qualified_name}\n" in code_sample]
+        coverage = {"available_functions": source_count, "included_functions": len(offered),
+                    "omitted_functions": source_count - len(offered)}
+
         stages.append("prompt_built")
 
         logger.info(
@@ -274,8 +237,11 @@ class LLMOnlyLocalizer:
             repo_url=repo_url,
             commit_hash=commit_hash,
             code_sample=code_sample,
-            source_file_count=source_count,
+            source_file_count=len(offered),
         )
+
+        user_prompt += "\nValid file/function pairs (copy exactly; do not invent paths):\n" + "\n".join(
+            u.file_path.replace(chr(92), '/') + " :: " + u.qualified_name for u in offered)
 
         # ── LLM call ─────────────────────────────────────────────────
         try:
@@ -284,6 +250,12 @@ class LLMOnlyLocalizer:
                 user_prompt=user_prompt,
                 max_tokens=settings.llm_max_tokens,   # a 5-prediction JSON is ~200-300 tokens; 400 gives headroom
                 temperature=0.0,
+                response_schema={"type":"object","properties":{"predictions":{"type":"array","maxItems":5,
+                    "items":{"type":"object","properties":{
+                        "file":{"type":"string","enum":sorted({u.file_path.replace(chr(92), '/') for u in offered})},
+                        "function":{"type":"string","enum":sorted({u.qualified_name for u in offered})},
+                        "reason":{"type":"string"}},"required":["file","function","reason"],"additionalProperties":False}}},
+                    "required":["predictions"],"additionalProperties":False} if offered else None,
             )
             stages.append("llm_response_received")
             logger.info("[LLM-Only] Raw response (%d chars): %s", len(raw_text), raw_text[:400])
@@ -300,22 +272,22 @@ class LLMOnlyLocalizer:
                 status=status, error=str(exc),
                 raw_response=locals().get("raw_text"),
                 prompt_sha256=hashlib.sha256((LLM_ONLY_SYSTEM + user_prompt).encode()).hexdigest() if "user_prompt" in locals() else None,
-                pipeline_stages=stages, context_size_chars=context_size,
+                pipeline_stages=stages, context_size_chars=context_size, context_coverage=coverage,
             )
 
         # ── Parse ────────────────────────────────────────────────────
         stages.append("parsing")
         raw_dict = _try_extract_json(raw_text)
 
-        if not isinstance(raw_dict, dict):
+        if not isinstance(raw_dict, dict) or not isinstance(raw_dict.get("predictions"), list):
             return LocalizationResult(
                 approach=LocalizationApproach.LLM_ONLY, issue_id=issue_id,
                 repository=repo_url, commit_hash=commit_hash, model=settings.llm_model,
-                status="PARSING_ERROR", error="Response must be a JSON object with predictions.",
+                status="PARSING_ERROR", error="The model did not return a complete JSON object with a predictions array. Retry the analysis; truncated replies may need a larger LLM_MAX_TOKENS setting.",
                 latency_ms=(time.perf_counter() - start) * 1000, token_usage=usage,
                 raw_response=locals().get("raw_text"),
                 prompt_sha256=hashlib.sha256((LLM_ONLY_SYSTEM + user_prompt).encode()).hexdigest() if "user_prompt" in locals() else None,
-                pipeline_stages=stages, context_size_chars=context_size,
+                pipeline_stages=stages, context_size_chars=context_size, context_coverage=coverage,
             )
 
         stages.append("validation")
@@ -344,7 +316,7 @@ class LLMOnlyLocalizer:
                 ),
                 raw_response=locals().get("raw_text"),
                 prompt_sha256=hashlib.sha256((LLM_ONLY_SYSTEM + user_prompt).encode()).hexdigest() if "user_prompt" in locals() else None,
-                pipeline_stages=stages, context_size_chars=context_size, token_usage=usage,
+                pipeline_stages=stages, context_size_chars=context_size, context_coverage=coverage, token_usage=usage,
                 rejected_predictions=rejected,
             )
 
@@ -366,7 +338,7 @@ class LLMOnlyLocalizer:
             status="SUCCESS",
             raw_response=locals().get("raw_text"),
                 prompt_sha256=hashlib.sha256((LLM_ONLY_SYSTEM + user_prompt).encode()).hexdigest() if "user_prompt" in locals() else None,
-                pipeline_stages=stages, context_size_chars=context_size,
+                pipeline_stages=stages, context_size_chars=context_size, context_coverage=coverage,
             num_source_predictions=len(source_preds),
             num_test_predictions=len(test_preds),
             rejected_predictions=rejected,

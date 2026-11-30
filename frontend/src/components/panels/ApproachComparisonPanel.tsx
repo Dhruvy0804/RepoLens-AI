@@ -148,6 +148,7 @@ function ApproachCard({ detail }: { detail: ApproachDetail }) {
             +{detail.num_test_predictions ?? testPreds.length} test evidence
           </span>
         )}
+        {detail.context_coverage?.available_functions != null && <span className="text-slate-500">{detail.context_coverage.included_functions}/{detail.context_coverage.available_functions} functions in code sample ({detail.context_coverage.omitted_functions} omitted)</span>}
         {detail.context_size_chars != null && (
           <span className="text-slate-500">
             {(detail.context_size_chars / 1000).toFixed(1)}k ctx
@@ -223,11 +224,13 @@ function ApproachCard({ detail }: { detail: ApproachDetail }) {
       {stages.length > 0 && (
         <div className="mt-3 pt-3 border-t border-slate-200">
           <div className="flex flex-wrap gap-1">
-            {stages.map((s, i) => (
-              <span key={i} className="text-[10px] bg-slate-50 text-slate-500 px-1.5 py-0.5 rounded font-mono">
-                ✓ {s}
+            {stages.map((s, i) => {
+              const stageFailed = detail.status !== 'SUCCESS' && i === stages.length - 1
+              return <span key={i} className={clsx('text-[10px] px-1.5 py-0.5 rounded font-mono',
+                stageFailed ? 'bg-rose-50 text-rose-700' : 'bg-slate-50 text-slate-500')}>
+                {stageFailed ? '× ' : '✓ '}{s}{stageFailed ? ' failed' : ''}
               </span>
-            ))}
+            })}
           </div>
         </div>
       )}

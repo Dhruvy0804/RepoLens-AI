@@ -7,11 +7,12 @@ from unittest.mock import patch
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
+from config.settings import settings
 from core.context import clean_context
 from core.ingestion import scan_source_files, clone_repository
 from core.models import FunctionUnit, LocalizationResult, LocalizationApproach, ProposedFix, VerificationStatus
 from core.parser import MultiFileParser
-from evaluation.experiment_runner import ExperimentRunner, load_bug_dataset
+from evaluation.experiment_runner import ExperimentRunner, load_bug_dataset, dataset_metadata
 from localization.llm_only import _parse_and_validate_predictions, LLMOnlyLocalizer
 from storage.database import Base, Database
 from verification.sandbox import _apply_patch, _parse_pytest_output, VerificationSandbox
@@ -67,7 +68,8 @@ class ResearchWorkflowTests(unittest.TestCase):
                 run_verification=False, on_progress=seen.append,
             )
         clone.assert_called_once_with("https://github.com/example/unrelated")
-        self.assertEqual(result.status.value, "completed")
+        self.assertEqual(result.status.value, "partial")
+        self.assertTrue(result.warnings)
         self.assertTrue(result.primary_predictions)
         self.assertEqual(result.repo_stats.languages, {".jsx": 1, ".py": 2})
         self.assertIn("parsing", {e["stage"] for e in seen})
@@ -119,6 +121,18 @@ class ResearchWorkflowTests(unittest.TestCase):
         self.assertTrue(all(r["status"] == "PREPARATION_ERROR" for r in result["runs"]))
         self.assertTrue(all(s["top1_accuracy"] == 0 for s in result["summaries"]))
 
+    def test_duplicate_inputs_and_ambiguous_ground_truth_are_reported(self):
+        raw = json.loads(self.dataset.read_text())
+        self.dataset.write_text(json.dumps(raw + [{**raw[0], "bug_id": "duplicate"}]))
+        result = ExperimentRunner().run(str(self.dataset), ["keyword"])
+        self.assertEqual(result["dataset_quality"]["duplicate_input_cases"], 1)
+        self.assertTrue(any("not independent" in text for text in result["interpretation"]))
+        (self.root / "ambiguous.py").write_text("class A:\\n    def total(self):\\n        return 1\\nclass B:\\n    def total(self):\\n        return 2\\n".replace("\\n", "\n"))
+        self.dataset.write_text(json.dumps([{**raw[0], "ground_truth_file": "ambiguous.py"}]))
+        ambiguous = ExperimentRunner().run(str(self.dataset), ["keyword"])
+        self.assertEqual(ambiguous["runs"][0]["status"], "PREPARATION_ERROR")
+        self.assertIn("exactly one", ambiguous["runs"][0]["error"])
+
     def test_source_hash_pin_is_enforced(self):
         raw = json.loads(self.dataset.read_text())
         raw[0]["source_sha256"] = "wrong"
@@ -147,6 +161,18 @@ class ResearchWorkflowTests(unittest.TestCase):
         self.assertEqual(len(rejected), 1)
         self.assertEqual(valid[0].class_name, "Two")
 
+    def test_copy_as_path_quotes_work_and_analysis_exports_are_rejected_clearly(self):
+        quoted = '"' + str(self.dataset) + '"'
+        self.assertEqual(load_bug_dataset(quoted), load_bug_dataset(str(self.dataset)))
+        metadata = dataset_metadata(quoted)
+        self.assertEqual(metadata["total"], 1)
+        self.assertEqual(metadata["name"], self.dataset.stem)
+        run = ExperimentRunner().run(quoted, ["keyword"])
+        self.assertEqual(run["total_bugs"], 1)
+        self.dataset.write_text(json.dumps({"analysis_id": "saved", "primary_predictions": []}))
+        with self.assertRaisesRegex(ValueError, "exported analysis, not an evaluation dataset"):
+            load_bug_dataset(quoted)
+
     def test_duplicate_cases_and_unknown_methods_are_rejected(self):
         raw = json.loads(self.dataset.read_text())
         self.dataset.write_text(json.dumps(raw + raw))
@@ -156,6 +182,7 @@ class ResearchWorkflowTests(unittest.TestCase):
             ExperimentRunner().run(str(self.dataset), ["invented"])
 
     def test_remote_revision_is_fetched_and_checked_out(self):
+        self.enterContext(patch.object(settings, "enable_repository_cache", False))
         commit = "a" * 40
         with patch("core.ingestion.run_git") as command, patch("core.ingestion.Repo") as repo:
             repo.return_value.__enter__.return_value.head.commit.hexsha = "b" * 40

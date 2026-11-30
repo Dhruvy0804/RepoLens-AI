@@ -8,7 +8,8 @@ from core.models import FunctionUnit
 
 
 def clean_context(unit: FunctionUnit) -> FunctionUnit:
-    lexer = get_lexer_for_filename(Path(unit.file_path).name)
+    path = Path(unit.file_path)
+    lexer = get_lexer_for_filename("inline.js" if path.suffix in (".html", ".htm") else path.name)
     # Pygments preserves strings such as URLs while identifying comments/docstrings.
     code = "".join(
         "".join("\n" if char == "\n" else " " for char in value)

@@ -125,6 +125,10 @@ class JavaScriptParser:
             return []
 
         relative_path = str(file_path.relative_to(repo_root)).replace("\\", "/")
+        return self.parse_source(source, relative_path)
+
+    def parse_source(self, source: str, relative_path: str) -> List[FunctionUnit]:
+        """Extract functions from JS text, including line-preserving inline scripts."""
         lines = source.splitlines()
         imports = _extract_imports(source)
         units: List[FunctionUnit] = []

@@ -11,6 +11,7 @@ const STAGES = [
   { key: 'cloning',       label: 'Repository cloned',         phase: 'parse' },
   { key: 'parsing',       label: 'Files scanned',             phase: 'parse' },
   { key: 'change_analysis', label: 'Analyze revision changes', phase: 'parse' },
+  { key: 'memory_lookup', label: 'Check past bug investigations', phase: 'parse' },
   { key: 'keyword', label: 'Keyword localization', phase: 'parse' },
   { key: 'structural', label: 'Structural localization', phase: 'parse' },
   { key: 'embedding',     label: 'Dependency graph + index',  phase: 'index' },
@@ -107,13 +108,18 @@ export default function BugAnalysisPage() {
   const [commitSha, setCommitSha] = useState('')
   const [baseSha, setBaseSha] = useState('')
   const [prNumber, setPrNumber] = useState('')
+  const [useMemory, setUseMemory] = useState(true)
+  const [memoryEnabled, setMemoryEnabled] = useState(true)
   const [generateTest, setGenerateTest] = useState(false)
   const [verifyFix, setVerifyFix] = useState(false)
   const [testCommand, setTestCommand] = useState('')
   const [dockerImage, setDockerImage] = useState('')
   const [verificationEnabled, setVerificationEnabled] = useState(false)
   useEffect(() => {
-    getConfiguration().then(config => setVerificationEnabled(config.verification_enabled)).catch(() => {})
+    getConfiguration().then(config => {
+      setVerificationEnabled(config.verification_enabled)
+      setMemoryEnabled(config.repository_memory_enabled !== false)
+    }).catch(() => {})
   }, [])
 
   function handleProgress(event: ProgressEvent) {
@@ -221,6 +227,7 @@ export default function BugAnalysisPage() {
           repo_url: repoUrl.trim(), issue_description: issueText.trim(), failure_logs: failureLogs,
           commit_sha: commitSha.trim() || undefined, base_commit_sha: baseSha.trim() || undefined,
           pr_number: prNumber ? Number(prNumber) : undefined,
+          use_memory: useMemory && memoryEnabled,
           generate_regression_test: generateTest, run_verification: verifyFix,
           test_command: testCommand.trim() || undefined, docker_image: dockerImage.trim() || undefined,
         },
@@ -232,7 +239,7 @@ export default function BugAnalysisPage() {
       if (msg.includes('exit code(128)') || msg.includes('Repository not found')) {
         msg = `Repository not found: ${repoUrl.trim()}\n\nMake sure the URL is correct and the repository is public.`
       } else if (msg.includes('No source files')) {
-        msg = 'No supported source files found. Supported: Python, JavaScript, TypeScript.'
+        msg = 'No supported source files found. Supported: Python, JavaScript, TypeScript, and JavaScript inside HTML script tags.'
       } else if (msg.includes('Failed to fetch') || msg.includes('NetworkError') || msg.includes('CORS')) {
         msg = 'Cannot connect to the API. Check the server and configured API URL.'
       }
@@ -317,6 +324,13 @@ export default function BugAnalysisPage() {
               <p className="field-hint">To test a fix, Docker must be available and the selected image must contain this repository’s test dependencies.</p>
             </details>
 
+            <label className="option-toggle mt-5">
+              <input type="checkbox" checked={useMemory && memoryEnabled} onChange={e => setUseMemory(e.target.checked)}
+                disabled={loading || !memoryEnabled} />
+              <span><strong>Use past bug memory</strong><small>{memoryEnabled
+                ? 'Check related investigations for this repository. Turn off to force a fresh analysis.'
+                : 'Repository memory is disabled on the server.'}</small></span>
+            </label>
             <div className="analysis-toggles">
               <label className="option-toggle">
                 <input type="checkbox" checked={generateTest} onChange={e => setGenerateTest(e.target.checked)} disabled={loading} />
@@ -359,7 +373,7 @@ export default function BugAnalysisPage() {
             <div className="methods-grid">
               {['Keyword search', 'Call graph', 'LLM only', 'RAG + LLM'].map(method => <span className="method-chip" key={method}><span />{method}</span>)}
             </div>
-            <div className="stack-chips"><span>Python</span><span>JavaScript</span><span>TypeScript</span></div>
+            <div className="stack-chips"><span>Python</span><span>JavaScript</span><span>TypeScript</span><span>HTML scripts</span></div>
           </div>
         </aside>
       </div>

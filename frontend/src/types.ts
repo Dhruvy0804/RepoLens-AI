@@ -73,6 +73,7 @@ export interface ApproachDetail {
   retrieved_chunk_details: RetrievedChunk[]
   pipeline_stages: string[]
   context_size_chars?: number
+  context_coverage?: { available_functions: number; included_functions: number; omitted_functions: number }
   token_usage?: { prompt_tokens: number; completion_tokens: number; total_tokens: number }
   model?: string
   embedding_model?: string
@@ -171,9 +172,26 @@ export interface AnalysisStage {
   resources?: ResourceUsage
 }
 
+export interface RepositoryMemory {
+  enabled: boolean
+  reused: boolean
+  note?: string
+  source_analysis_id?: string
+  previous_llm_tokens?: number
+  matches: Array<{
+    reuse_reasons?: string[]
+    analysis_id: string; timestamp: string; commit_hash: string; issue: string
+    similarity: number; root_cause: string; verification_status: string
+    evidence: 'test_verified' | 'unconfirmed'
+    locations: Array<{ file: string; function: string; code_status: 'unchanged' | 'changed' | 'missing' | 'unknown' }>
+  }>
+}
+
 export interface AnalysisResult {
+  warnings?: string[]
+  memory?: RepositoryMemory
   analysis_id: string
-  status: 'pending' | 'running' | 'completed' | 'failed'
+  status: 'pending' | 'running' | 'completed' | 'partial' | 'failed'
   repo_url: string
   commit_hash: string
   detected_language: string

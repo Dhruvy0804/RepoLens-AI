@@ -37,6 +37,11 @@ class Settings(BaseSettings):
     index_cache_dir: str = "./index_cache"
     enable_index_cache: bool = True
     embedding_revision: str = ""
+    enable_repository_memory: bool = True
+    memory_search_limit: int = Field(default=200, ge=1, le=2000)
+    memory_max_matches: int = Field(default=3, ge=1, le=10)
+    memory_min_similarity: float = Field(default=0.45, gt=0, le=1)
+    memory_context_chars: int = Field(default=1500, ge=200, le=6000)
     regression_max_tokens: int = Field(default=1600, ge=128)
     docker_memory: str = "512m"
     docker_cpus: float = Field(default=1.0, gt=0)
@@ -49,6 +54,7 @@ class Settings(BaseSettings):
 
     # Storage
     database_url: str = Field(default="sqlite:///./buglocalizer.db", env="DATABASE_URL")
+    enable_repository_cache: bool = False
     workspace_dir: str = Field(default="./workspaces", env="WORKSPACE_DIR")
 
     # Ground-truth protection: these paths are NEVER read during localization

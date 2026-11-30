@@ -81,3 +81,16 @@ This machine uses a local environment with shared preinstalled scientific packag
 ## AI DevOps extensions
 
 See [DEVOPS.md](DEVOPS.md) for log input, commit/PR selection, generated tests, CI setup, embedding cache configuration and observability. New configuration variables are documented in backend/.env.example.
+
+
+## HTML repositories
+
+The scanner includes .html and .htm files. Named JavaScript functions inside inline script tags are parsed with their original HTML paths and line numbers. JSON-LD, non-JavaScript script types, HTML comments, and external script URLs are not treated as inline production functions. External scripts are not downloaded or executed. Repository-local JS files are scanned separately.
+
+Static HTML/CSS alone is not function-level bug localization input. Inline handlers and anonymous-callback-only code may not yield named functions with the current regex parser. Browser-only code is not automatically tested with node:test: configure an appropriate browser test command and prepared Docker image. Automatic regression-test generation for inline HTML targets reports unsupported rather than generating a misleading Node test.
+
+## Repeat-analysis performance
+
+`ENABLE_REPOSITORY_CACHE=true` keeps shallow bare Git objects in `backend/workspaces/.repo-cache`. Each request refreshes the remote HEAD and creates an independent checkout without hardlinks, then fetches a selected historical commit if needed. Failed refreshes fail the request rather than silently analyzing stale code. Existing embedding caching independently reuses unchanged function embeddings. Parsing scans supported paths but reuses unchanged per-file parse results from a process-local LRU cache (up to 256 files, each at most 512 KiB). File-content hashes invalidate changed entries; larger files and empty/error parses are reparsed. Cross-file call relationships are rebuilt on copied units each run, preventing stale caller links. The cache is in memory and clears on restart. The trace exposes parsed/reused file counts under `telemetry.parse_cache`. Cache writes are serialized for one backend process; keep this option off with multiple server workers until a process-wide cache lock is implemented. Delete inactive cache data manually when reclaiming disk space.
+
+Analyses with usable predictions but a failed localization method or missing explanation/fix return `partial` and stage warnings. API and SSE consumers must accept that status without treating it as a total failure. Old `completed` records retain their stored status.

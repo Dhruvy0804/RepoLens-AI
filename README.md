@@ -8,9 +8,17 @@ The app clones a public HTTPS GitHub repository, parses Python and JS/TS functio
 
 The app accepts failure logs and stack traces, analyzes commit/PR snapshots, generates regression tests, verifies patches in Docker, integrates with failed GitHub Actions runs, reuses unchanged embeddings, and records stage-level observability. See [the feature guide](docs/DEVOPS.md) for configuration and validation limits.
 
+## Repository memory
+
+Previous investigations are retrieved for the same repository and checked against current code. Exact repeats can reuse complete findings; related or changed bugs receive fresh analysis with historical context. Requested verification runs again. See [memory behavior and limits](docs/MEMORY.md).
+
+## Pull request review
+
+Open **PR review**, paste a GitHub pull request URL, and optionally describe a review focus. The app reviews the pinned head against its common ancestor with the base branch and returns a summary, severity-labelled findings, file/line locations, suggested fixes, and a downloadable JSON report. See [PR review setup and limits](docs/PR_REVIEW.md).
+
 ## Run and reproduce
 
-See [setup](docs/SETUP.md) and [the research protocol](docs/RESEARCH.md). Backend settings come from environment variables or backend/.env; frontend routing comes from frontend/.env. Repositories, datasets, models, endpoints, context budgets, CORS, and Docker images are configurable.
+See [setup](docs/SETUP.md) and [the research protocol](docs/RESEARCH.md), and [evaluation metrics](docs/EVALUATION.md). Backend settings come from environment variables or backend/.env; frontend routing comes from frontend/.env. Repositories, datasets, models, endpoints, context budgets, CORS, and Docker images are configurable.
 
 Evaluation shows only measured, saved experiments. Dataset counts come from the selected JSON. Full JSON exports include inputs, settings, raw responses, predictions, failures, fingerprints, and index timings; CSV exports include summary metrics.
 

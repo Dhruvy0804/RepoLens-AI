@@ -1,0 +1,48 @@
+{
+  "backend_tests": {
+    "passed": 84,
+    "log": "improvements-final-tests.log"
+  },
+  "frontend": {
+    "tests": "passed",
+    "production_build": "passed"
+  },
+  "live_analysis": {
+    "status": "completed",
+    "seconds": 259.85,
+    "repeat_seconds": 3.92,
+    "repeat_memory_reused": true
+  },
+  "live_pr_review": {
+    "http": 200,
+    "attempts": 1,
+    "accepted_findings": 1,
+    "scope": "Structured output and diff anchors validated; semantic correctness requires human confirmation."
+  },
+  "live_parser_cache": [
+    {
+      "elapsed_seconds": 2.57,
+      "status": "completed",
+      "memory_reused": true,
+      "parse_cache": {
+        "parsed_files": 6,
+        "reused_files": 0
+      }
+    },
+    {
+      "elapsed_seconds": 1.9,
+      "status": "completed",
+      "memory_reused": true,
+      "parse_cache": {
+        "parsed_files": 3,
+        "reused_files": 3
+      }
+    }
+  ],
+  "limitations": [
+    "Fresh local-model analysis took about 260 seconds in this smoke run.",
+    "Repository cache is for a single backend worker; disk cleanup is manual.",
+    "Parser cache is bounded and process-local; empty or failed parses are not cached.",
+    "A passing smoke test does not establish accuracy on arbitrary repositories."
+  ]
+}

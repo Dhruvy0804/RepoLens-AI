@@ -3,7 +3,7 @@ Prompt templates for all LLM calls.
 Versioned for reproducibility.
 Designed to be compatible with local models (codellama:7b, deepseek, mistral).
 """
-PROMPT_VERSION = "v2.0.0"
+PROMPT_VERSION = "v2.2.0"
 
 # ---------------------------------------------------------------------------
 # Approach C: LLM-only localization
@@ -39,7 +39,9 @@ Find the bug. Return this JSON (fill in real values from the code above):
 Rules:
 - Only use files and functions that appear in the code above
 - evidence_strength must be: High, Medium, Low, or Insufficient
-- Include 1 to 5 predictions"""
+- Include 1 to 5 predictions
+- Use forward slashes in paths and chunk IDs
+- Return only the complete JSON object, without prose or markdown"""
 
 
 # ---------------------------------------------------------------------------
@@ -80,7 +82,9 @@ Find the bug. Return this JSON (only use files/functions from the evidence above
 Rules:
 - Only reference files and functions in the retrieved evidence
 - evidence_strength must be: High, Medium, Low, or Insufficient
-- Include 1 to 5 predictions"""
+- Include 1 to 5 predictions
+- Use forward slashes in paths and chunk IDs
+- Return only the complete JSON object, without prose or markdown"""
 
 
 # ---------------------------------------------------------------------------
